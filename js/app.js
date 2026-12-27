@@ -3,11 +3,12 @@ import { loadFonts } from './text.js';
 import { SCENES, LIKE } from './scene.js';
 import { recite, Movie, Ready, Photos, Clip, save, MAXLEN } from './make.js';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
-const S = { c: 94, a: 1, b: 8, rec: 'shuraim', bg: 'scene', scene: 'stream', files: [], video: null, how: 'topic', topic: '' };
+const S = { c: 0, a: 0, b: 0, rec: 'shuraim', bg: 'scene', scene: 'stream', files: [], video: null, how: 'topic', topic: '' };
 const demo = globalThis.DEMO && new Set(Object.keys(globalThis.DEMO).map(k => k.split('/')[1])), has = (c, a, b) => { if (!demo) return true; for (let v = a; v <= b; v++) if (!demo.has(String(c).padStart(3, '0') + String(v).padStart(3, '0'))) return false; return true; };
 const TOP = [['فرج وتيسير', 'فرج|يسر|تيسير|كرب|هم'], ['صبر', 'صبر'], ['طمأنينة', 'طمأنينة|سكينة|راحة|مطمئنة'], ['رزق', 'رزق'], ['جنة', 'جنة'], ['مغفرة وتوبة', 'مغفرة|توبة|استغفار'], ['دعاء', 'دعاء'], ['تحصين', 'تحصين|حفظ|معوذات'], ['أم وأب', 'الوالدين|أم|أب'], ['عزاء وميت', 'عزاء|ميت|موت'], ['شفاء', 'شفاء|مرض'], ['أبناء وأسرة', 'أبناء|ذرية|أسرة|زوج'], ['شكر ونعمة', 'شكر|نعمة|نعم'], ['ذكر وتسبيح', 'ذكر|تسبيح'], ['صدقة ويتيم', 'صدقة|يتيم|إطعام'], ['ليل وفجر', 'ليل|الليل|فجر|صباح|مساء'], ['عظمة الله', 'عظمة|توحيد|خلق|نور'], ['يوم القيامة', 'القيامة|حساب|آخرة']];
-let mv = null, ac = null, src = null, t0 = 0, raf = 0, job = 0, busy = false, clip = null, pics = null, blobURL = null, last = null;
+let mv = null, src = null, snd = null, sndURL = null, raf = 0, job = 0, busy = false, clip = null, pics = null, blobURL = null, last = null;
 const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? 'var(--no)' : ''; };
+const show = k => { $('none').hidden = k !== 'none'; $('cv').hidden = $('play').hidden = k !== 'live'; $('done').hidden = k !== 'done'; $('edit').hidden = k !== 'done'; $('luck').hidden = k === 'done'; $('sh').textContent = k === 'done' ? 'مقطعك جاهز' : 'المعاينة'; $('tip').textContent = k === 'done' ? 'شوفه واسمعه كامل. إذا عجبك احفظه، وإذا لا اضغط «غيّر».' : k === 'live' ? 'اضغط التشغيل تسمعه وتشوفه قبل ما تسويه.' : ''; if (k !== 'done') { $('done').pause(); $('done').removeAttribute('src'); $('done').load(); } };
 const wait = (t, p) => { $('wait').hidden = t == null; if (t != null) $('wt').textContent = t; $('wb').style.width = (p || 0) * 100 + '%'; };
 const btn = (t, p) => { const b = $('make'); $('mt').textContent = t; b.classList.toggle('work', p != null); b.setAttribute('aria-busy', p != null); $('mb').style.transform = `scaleX(${p || 0})`; };
 const press = (box, on) => [...box.children].forEach(b => b.setAttribute('aria-pressed', on(b)));
@@ -21,7 +22,7 @@ function showTopic() {
 }
 function choose(p) { S.c = p.c; S.a = p.a; S.b = p.b; if (S.bg === 'scene' && p.s) { S.scene = pick(p.s.flatMap(x => LIKE[x])); showBg(); } refs(); change(); }
 function refs() {
-  $('su').value = S.c; const n = count(S.c), O = (f, t) => Array.from({ length: t - f + 1 }, (_, i) => f + i).filter(v => has(S.c, v, v)).map(v => el('option', { value: v, textContent: num(v) }));
+  $('su').value = S.c || ''; if (!S.c) return; const n = count(S.c), O = (f, t) => Array.from({ length: t - f + 1 }, (_, i) => f + i).filter(v => has(S.c, v, v)).map(v => el('option', { value: v, textContent: num(v) }));
   $('fr').replaceChildren(...O(1, n)); $('to').replaceChildren(...O(S.a, Math.min(n, S.a + 39))); $('fr').value = S.a; $('to').value = S.b;
 }
 function showHow() { press($('how'), b => b.dataset.v === S.how); for (const k of ['topic', 'ref', 'find']) $('p-' + k).hidden = S.how !== k; if (S.how === 'topic') showTopic(); }
@@ -30,10 +31,12 @@ let every = false; const showRec = () => { const L = [...$('rec').children].filt
 function mine() { $('mine').replaceChildren(...S.files.map((f, i) => { const d = el('div'), u = URL.createObjectURL(f); d.style.backgroundImage = `url(${u})`; const x = el('button', { textContent: '×', onclick: () => { S.files.splice(i, 1); pics = null; mine(); change(); } }); x.setAttribute('aria-label', 'حذف الصورة'); d.append(x); return d; })); }
 
 // ---- preview ----
-function halt() { cancelAnimationFrame(raf); if (src) { src.onended = null; try { src.stop(); } catch { } src = null; } clip?.v?.pause(); $('frame').classList.remove('playing'); $('ic').setAttribute('d', 'M7 4l14 8-14 8z'); $('play').setAttribute('aria-label', 'تشغيل المعاينة'); }
+function halt() { cancelAnimationFrame(raf); if (src) { src = null; snd.pause(); } clip?.v?.pause(); $('frame').classList.remove('playing'); $('ic').setAttribute('d', 'M7 4l14 8-14 8z'); $('play').setAttribute('aria-label', 'تشغيل المعاينة'); }
+// a plain sound file, so it is heard even when the phone is on silent
+function wav(x) { const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 48000, true); v.setUint32(28, 96000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true); const d = new Int16Array(b, 44); for (let i = 0; i < x.length; i++) d[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return new Blob([b], { type: 'audio/wav' }); }
 const cx = $('cv').getContext('2d', { alpha: false }); cx.setTransform(.5, 0, 0, .5, 0, 0); cx.imageSmoothingQuality = 'high';
 function still() { const s = mv.p.segs[0]; mv.live(cx, Math.min(s.t0 + .8, s.t1 - .3)); }
-let timer = 0; const change = () => { clearTimeout(timer); job++; halt(); mv = null; $('make').disabled = true; last = null; btn('نجهز المعاينة', 0); say(''); $('what').textContent = refText(S.c, S.a, S.b); timer = setTimeout(build, 350); };
+let timer = 0; const change = () => { clearTimeout(timer); job++; halt(); mv = null; $('make').disabled = true; last = null; btn('نجهز المعاينة', 0); say(''); if (!S.c) { show('none'); wait(null); btn('اختر الآية أول'); $('what').textContent = ''; return; } show(S.bg === 'scene' || (S.bg === 'photo' ? S.files.length : S.video) ? 'live' : 'none'); $('none').textContent = S.bg === 'video' ? 'اختر الفيديو، ويطلع مقطعك هني' : 'اختر الصورة، ويطلع مقطعك هني'; $('what').textContent = refText(S.c, S.a, S.b); timer = setTimeout(build, 350); };
 async function build() {
   const id = ++job; const live = () => id === job;
   if (S.bg === 'photo' && !S.files.length) { wait(null); btn('اختر صورة أول'); return say('اختر صورة من جهازك'); } if (S.bg === 'video' && !S.video) { wait(null); btn('اختر فيديو أول'); return say('اختر فيديو من جهازك'); }
@@ -42,29 +45,32 @@ async function build() {
     const p = await recite(rec, S.c, S.a, S.b, () => live() && wait('نجيب التلاوة', ++k / n)); if (!live()) return;
     if (p.dur > MAXLEN) { wait(null); btn('قلل عدد الآيات'); return say(`المقطع طويل (${num(Math.round(p.dur))} ثانية). قلل عدد الآيات، الحد دقيقتين ونص.`, 1); }
     wait('نجهز الصورة', .9); const bg = S.bg === 'scene' ? new Ready(SCENES.find(s => s.id === S.scene)) : S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video));
-    const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; still(); wait(null); $('make').disabled = false; btn('سو المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${num(Math.round(p.dur))} ثانية`;
+    const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('سو المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ثانية`;
   } catch (e) { console.error(e); if (live()) { wait(null); btn('ما ضبط، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'صار خلل، حاول مرة ثانية.', 1); } }
 }
-$('play').onclick = async () => {
+$('play').onclick = () => {
   if (busy || !mv) return; if (src) { halt(); return still(); }
-  ac ||= new (window.AudioContext || window.webkitAudioContext)(); await ac.resume(); const p = mv.p, b = ac.createBuffer(1, p.pcm.length, 48000); b.copyToChannel(p.pcm, 0); src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); t0 = ac.currentTime + .08; src.start(t0); src.onended = () => { halt(); still(); };
+  const p = mv.p, me = mv, go = src = {}; snd.currentTime = 0; snd.onended = () => { if (src === go) { halt(); still(); } };
+  snd.play().catch(() => { if (src === go) { halt(); say('ما اشتغل الصوت، اضغط التشغيل مرة ثانية.', 1); } });
   if (mv.bg === clip && clip) { clip.v.currentTime = 0; clip.v.playbackRate = 1; clip.v.play().catch(() => { }); }
-  $('frame').classList.add('playing'); $('ic').setAttribute('d', 'M6 4h4v16H6zM14 4h4v16h-4z'); $('play').setAttribute('aria-label', 'إيقاف المعاينة'); const me = mv; const f = () => { if (!src || mv !== me) return; me.live(cx, Math.min(p.dur - .02, Math.max(0, ac.currentTime - t0))); raf = requestAnimationFrame(f); }; f();
+  $('frame').classList.add('playing'); $('ic').setAttribute('d', 'M6 4h4v16H6zM14 4h4v16h-4z'); $('play').setAttribute('aria-label', 'إيقاف المعاينة');
+  let at = 0, since = performance.now(); const f = () => { if (src !== go || mv !== me) return; const now = performance.now(), real = snd.currentTime; let t = at + (now - since) / 1000; if (snd.paused || !real || Math.abs(t - real) > .09) { t = real; at = real; since = now; } me.live(cx, Math.min(p.dur - .02, t)); raf = requestAnimationFrame(f); }; f();
 };
+$('edit').onclick = () => { last = null; show('live'); still(); btn('سو المقطع'); say(''); scrollTo({ top: 0, behavior: 'smooth' }); };
 // ---- save ----
 const fname = () => `سورة ${name(S.c)} ${S.a === S.b ? S.a : S.a + '-' + S.b}.mp4`;
 async function give(blob) {
   const dl = window.claude?.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename: fname(), data: blob }); return; }
   const f = new File([blob], fname(), { type: 'video/mp4' });
   if (/iPhone|iPad|Android/i.test(navigator.userAgent) && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(blob); const a = el('a', { href: blobURL, download: fname() }); document.body.append(a); a.click(); a.remove();
+  blobURL ||= URL.createObjectURL(blob); const a = el('a', { href: blobURL, download: fname() }); document.body.append(a); a.click(); a.remove();
 }
 $('make').onclick = async () => {
-  if (last) { try { await give(last); say('تم. راجع الآيات واسمعه كامل قبل النشر.'); } catch { say('ما انحفظ، اضغط مرة ثانية.', 1); } return; } if (busy || !mv) return;
-  halt(); busy = true; let quit = false; $('stop').hidden = false; $('luck').hidden = true; btn('جاري إنشاء المقطع', 0); document.querySelector('.stage').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('stop').onclick = () => { quit = true; }; $('make').disabled = $('luck').disabled = true; document.querySelector('main').inert = true; say('خل الصفحة مفتوحة لين يخلص.'); let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch { }
-  try { const me = mv, a = performance.now(), b = await save(me, u => { const q = num(Math.round(u * 100)); wait(`جاري إنشاء المقطع ${q}٪`, u); btn(`جاري إنشاء المقطع ${q}٪`, u); }, () => quit); globalThis.TOOK = performance.now() - a; if (b) { last = b; btn('خلص، احفظ الفيديو'); say('المقطع جاهز. اضغط «احفظ الفيديو».'); } else { btn('سو المقطع'); say('توقف.'); } }
+  if (last) { try { await give(last); say('تم. راجع الآيات قبل النشر.'); } catch { say('ما انحفظ، اضغط مرة ثانية.', 1); } return; } if (busy || !mv) return;
+  halt(); show('live'); busy = true; let quit = false; $('stop').hidden = false; $('luck').hidden = true; btn('جاري إنشاء المقطع', 0); $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('stop').onclick = () => { quit = true; }; $('make').disabled = $('luck').disabled = true; document.querySelector('main').inert = true; say('خل الصفحة مفتوحة لين يخلص.'); let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch { }
+  try { const me = mv, a = performance.now(), b = await save(me, u => { const q = num(Math.round(u * 100)); wait(`جاري إنشاء المقطع ${q}٪`, u); btn(`جاري إنشاء المقطع ${q}٪`, u); }, () => quit); globalThis.TOOK = performance.now() - a; if (b) { last = b; btn('احفظ الفيديو'); say(''); show('done'); if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); $('done').src = blobURL; $('done').play().catch(() => { }); } else { btn('سو المقطع'); say('توقف.'); } }
   catch (e) { console.error(e); globalThis.FAIL = e.stack; btn('حاول مرة ثانية'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'ما كمل المقطع على هذا الجهاز. جرّب آيات أقل أو سكر البرامج الثانية.', 1); }
-  busy = false; lock?.release?.(); $('stop').hidden = true; $('luck').hidden = false; wait(null); $('make').disabled = $('luck').disabled = false; document.querySelector('main').inert = false; still();
+  busy = false; lock?.release?.(); $('stop').hidden = true; $('luck').hidden = !!last; wait(null); $('make').disabled = $('luck').disabled = false; document.querySelector('main').inert = false; if (!last) still();
 };
 $('luck').onclick = () => { const p = pick(state.lib.passages.filter(p => has(p.c, p.a, p.b) && !(p.c === S.c && p.a === S.a))); S.rec = pick(recs.slice(0, state.lib.top)).id; showRec(); S.topic = ''; S.how = 'topic'; choose(p); showHow(); };
 
@@ -76,8 +82,8 @@ try {
   recs = state.lib.reciters.filter(r => !demo || Object.keys(globalThis.DEMO).some(k => k.startsWith(r.id + '/')));
   $('rec').append(...recs.map(r => { const b = el('button', { textContent: r.name, onclick: () => { S.rec = r.id; showRec(); change(); } }); b.dataset.v = r.id; return b; }), el('button', { id: 'allr', className: 'more', onclick: () => { every = !every; showRec(); } }));
   const T = TOP.filter(t => { const w = t[1].split('|'); return state.lib.passages.some(p => has(p.c, p.a, p.b) && p.t.split(' ').some(x => w.includes(x))); }); $('topics').append(...T.map(t => el('button', { textContent: t[0], onclick: () => { S.topic = S.topic === t[0] ? '' : t[0]; showTopic(); } })));
-  $('su').append(...state.names.map((n, i) => [n, i + 1]).filter(([, c]) => !demo || [...demo].some(k => +k.slice(0, 3) === c)).map(([n, c]) => el('option', { value: c, textContent: `${num(c)} ${n}` })));
-  $('su').onchange = e => { S.c = +e.target.value; S.a = 1; while (!has(S.c, S.a, S.a)) S.a++; S.b = Math.min(count(S.c), S.a + 2); while (!has(S.c, S.a, S.b)) S.b--; refs(); change(); }; $('fr').onchange = e => { S.a = +e.target.value; S.b = Math.max(S.a, Math.min(S.b, S.a + 39)); while (!has(S.c, S.a, S.b)) S.b--; refs(); change(); }; $('to').onchange = e => { S.b = +e.target.value; change(); };
+  $('su').append(el('option', { value: '', textContent: 'اختر السورة', disabled: true, hidden: true }), ...state.names.map((n, i) => [n, i + 1]).filter(([, c]) => !demo || [...demo].some(k => +k.slice(0, 3) === c)).map(([n, c]) => el('option', { value: c, textContent: `${num(c)} ${n}` })));
+  $('su').onchange = e => { S.c = +e.target.value; S.a = 1; while (!has(S.c, S.a, S.a)) S.a++; S.b = count(S.c) <= 8 ? count(S.c) : S.a + 2; while (!has(S.c, S.a, S.b)) S.b--; refs(); change(); }; $('fr').onchange = e => { S.a = +e.target.value; S.b = Math.max(S.a, Math.min(S.b, S.a + 39)); while (!has(S.c, S.a, S.b)) S.b--; refs(); change(); }; $('to').onchange = e => { S.b = +e.target.value; change(); };
   for (const b of $('how').children) b.onclick = () => { S.how = b.dataset.v; showHow(); }; for (const b of $('bgk').children) b.onclick = () => { S.bg = b.dataset.v; showBg(); change(); };
   let qt; $('q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { const all = search(e.target.value), r = all.filter(([c, v]) => has(c, v, v)), box = $('fl'); const draw = () => box.replaceChildren(...r.map(([c, v]) => item(c, v, v, () => { choose({ c, a: v, b: v }); draw(); }))); if (r.length) draw(); else box.replaceChildren(e.target.value.trim().length > 1 ? el('p', { className: 'dim', textContent: demo && all.length ? `الآية موجودة (${refText(all[0][0], all[0][1], all[0][1])})، بس مو داخل نسخة التجربة.` : 'ما لقينا. تأكد من الكلمة أو جرّب جزء ثاني من الآية.' }) : ''); }, 220); };
   $('fp').onchange = e => { S.files = [...S.files, ...e.target.files].slice(0, 12); e.target.value = ''; pics = null; mine(); change(); }; $('fv').onchange = e => { const f = e.target.files[0]; if (!f) return; S.video = f; if (clip) URL.revokeObjectURL(clip.v?.src); clip = null; $('vn').textContent = f.name; change(); };
