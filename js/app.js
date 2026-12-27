@@ -1,11 +1,12 @@
 import { state, loadQuran, search, ayah, count, name, num } from './quran.js';
 import { loadFonts } from './text.js';
 import { SCENES, LIKE, GROUPS } from './scene.js';
-import { recite, Movie, Ready, Photos, Clip, save, MAXLEN } from './make.js';
+import { recite, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
 const S = { c: 0, a: 0, b: 0, rec: 'shuraim', bg: 'scene', scene: 'stream', files: [], video: null, how: 'topic', topic: '' };
 const demo = globalThis.DEMO && new Set(Object.keys(globalThis.DEMO).map(k => k.split('/')[1])), has = (c, a, b) => { if (!demo) return true; for (let v = a; v <= b; v++) if (!demo.has(String(c).padStart(3, '0') + String(v).padStart(3, '0'))) return false; return true; };
 const TOP = [['فرج وتيسير', 'فرج|يسر|تيسير|كرب|هم'], ['صبر', 'صبر'], ['طمأنينة', 'طمأنينة|سكينة|راحة|مطمئنة'], ['رزق', 'رزق'], ['جنة', 'جنة'], ['مغفرة وتوبة', 'مغفرة|توبة|استغفار'], ['دعاء', 'دعاء'], ['تحصين', 'تحصين|حفظ|معوذات'], ['الوالدان', 'الوالدين|أم|أب'], ['عزاء ومواساة', 'عزاء|ميت|موت'], ['شفاء', 'شفاء|مرض'], ['أبناء وأسرة', 'أبناء|ذرية|أسرة|زوج'], ['شكر ونعمة', 'شكر|نعمة|نعم'], ['ذكر وتسبيح', 'ذكر|تسبيح'], ['صدقة ويتيم', 'صدقة|يتيم|إطعام'], ['ليل وفجر', 'ليل|الليل|فجر|صباح|مساء'], ['عظمة الله', 'عظمة|توحيد|خلق|نور'], ['يوم القيامة', 'القيامة|حساب|آخرة']];
+const reels = {};
 let mv = null, src = null, snd = null, sndURL = null, raf = 0, job = 0, busy = false, clip = null, pics = null, blobURL = null, last = null;
 const say = (t, bad) => { $('msg').textContent = t || ''; $('msg').style.color = bad ? 'var(--no)' : ''; };
 const show = k => { $('none').hidden = k !== 'none'; $('cv').hidden = $('play').hidden = k !== 'live'; $('done').hidden = k !== 'done'; $('edit').hidden = k !== 'done'; $('luck').hidden = k === 'done'; $('sh').textContent = k === 'done' ? 'مقطعك جاهز' : 'المعاينة'; $('tip').textContent = k === 'done' ? 'شاهده واستمع إليه كاملًا، ثم احفظه إن أعجبك، أو اضغط «غيّر».' : k === 'live' ? 'اضغط زر التشغيل لتشاهده وتسمعه قبل إنشائه.' : ''; if (k !== 'done') { $('done').pause(); $('done').removeAttribute('src'); $('done').load(); } };
@@ -32,7 +33,7 @@ let every = false; const showRec = () => { const L = [...$('rec').children].filt
 function mine() { $('mine').replaceChildren(...S.files.map((f, i) => { const d = el('div'), u = URL.createObjectURL(f); d.style.backgroundImage = `url(${u})`; const x = el('button', { textContent: '×', onclick: () => { S.files.splice(i, 1); pics = null; mine(); change(); } }); x.setAttribute('aria-label', 'حذف الصورة'); d.append(x); return d; })); }
 
 // ---- preview ----
-function halt() { cancelAnimationFrame(raf); if (src) { src = null; snd.pause(); } clip?.v?.pause(); $('frame').classList.remove('playing'); $('ic').setAttribute('d', 'M7 4l14 8-14 8z'); $('play').setAttribute('aria-label', 'تشغيل المعاينة'); }
+function halt() { cancelAnimationFrame(raf); if (src) { src = null; snd.pause(); } mv?.bg.v?.pause(); $('frame').classList.remove('playing'); $('ic').setAttribute('d', 'M7 4l14 8-14 8z'); $('play').setAttribute('aria-label', 'تشغيل المعاينة'); }
 // a plain sound file, so it is heard even when the phone is on silent
 function wav(x) { const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 48000, true); v.setUint32(28, 96000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true); const d = new Int16Array(b, 44); for (let i = 0; i < x.length; i++) d[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return new Blob([b], { type: 'audio/wav' }); }
 const cx = $('cv').getContext('2d', { alpha: false }); cx.setTransform(.5, 0, 0, .5, 0, 0); cx.imageSmoothingQuality = 'high';
@@ -45,7 +46,7 @@ async function build() {
     let k = 0; const n = S.b - S.a + 1, rec = state.lib.reciters.find(r => r.id === S.rec); wait('يجري تحميل التلاوة', 0);
     const p = await recite(rec, S.c, S.a, S.b, () => live() && wait('يجري تحميل التلاوة', ++k / n)); if (!live()) return;
     if (p.dur > MAXLEN) { wait(null); btn('قلّل عدد الآيات'); return say(`المقطع طويل (${num(Math.round(p.dur))} ثانية). قلّل عدد الآيات، فالحد الأقصى دقيقتان ونصف.`, 1); }
-    wait('يجري تجهيز الصورة', .9); const bg = S.bg === 'scene' ? new Ready(SCENES.find(s => s.id === S.scene)) : S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video));
+    wait('يجري تجهيز الصورة', .9); const sc = SCENES.find(s => s.id === S.scene), bg = S.bg === 'scene' ? (sc.clip ? await (reels[sc.id] ||= new Reel(sc)).init().then(() => reels[sc.id]).catch(() => { delete reels[sc.id]; return new Ready(sc); }) : new Ready(sc)) : S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video));
     await (fonts ||= loadFonts()).catch(e => { fonts = null; throw e; }); const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('أنشئ المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ${p.dur < 10.5 ? 'ثوانٍ' : 'ثانية'}`;
   } catch (e) { console.error(e); if (live()) { wait(null); btn('تعذّر التجهيز، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'حدث خطأ، حاول مرة أخرى.', 1); } }
 }
@@ -53,7 +54,7 @@ $('play').onclick = () => {
   if (busy || !mv) return; if (src) { halt(); return still(); }
   const p = mv.p, me = mv, go = src = {}; snd.currentTime = 0; snd.onended = () => { if (src === go) { halt(); still(); } };
   snd.play().catch(() => { if (src === go) { halt(); say('تعذّر تشغيل الصوت، اضغط زر التشغيل مرة أخرى.', 1); } });
-  if (mv.bg === clip && clip) { clip.v.currentTime = 0; clip.v.playbackRate = 1; clip.v.play().catch(() => { }); }
+  const film = mv.bg.v; if (film) { film.currentTime = 0; film.playbackRate = 1; film.play().catch(() => { }); }
   $('frame').classList.add('playing'); $('ic').setAttribute('d', 'M6 4h4v16H6zM14 4h4v16h-4z'); $('play').setAttribute('aria-label', 'إيقاف المعاينة');
   let at = 0, since = performance.now(); const f = () => { if (src !== go || mv !== me) return; const now = performance.now(), real = snd.currentTime; let t = at + (now - since) / 1000; if (snd.paused || !real || Math.abs(t - real) > .09) { t = real; at = real; since = now; } me.live(cx, Math.min(p.dur - .02, t)); raf = requestAnimationFrame(f); }; f();
 };

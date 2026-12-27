@@ -97,6 +97,12 @@ export class Clip { // the visitor's own video, its sound is dropped
   async close() { await this.i0?.return?.(); await this.i1?.return?.(); this.input?.dispose?.(); this.input = this.i0 = this.i1 = null; }
 }
 
+export class Reel extends Clip { // a filmed scene of ours, fetched only when it is chosen; falls back to nothing if it cannot load
+  constructor(s) { super(null); this.s = s; }
+  async init() { if (this.v) return; if (!this.file) { const r = await fetch(new URL(`clips/${this.s.id}.mp4`, root)); if (!r.ok) throw new Error('تعذّر تحميل المنظر. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.'); this.file = await r.blob(); } await super.init(); this.look = { cy: this.s.cy || 800, shade: this.s.st }; }
+  time(t) { return [t % this.len]; } // these files already loop without a seam
+}
+
 // ---- drawing ----
 let R = null;
 export class Movie {

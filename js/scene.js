@@ -10,7 +10,7 @@ export const SCENES = [
   { id: 'valley', name: 'وادٍ وضباب', c: 'land', g: 'dawn clouds', kind: 3, st: 1.3 }, { id: 'rainlight', name: 'مطر ونور', c: 'sky', g: 'rain clouds', kind: 5, st: 1.26 },
   { id: 'waterfall', name: 'شلال', c: 'sea', g: 'garden', st: 1.25, mv: { wt: [1640, 2100, 1.2, 0], fg: [1560, 170, .42, 0] }, m: { w: [[430, 2230, 560, 2190, 940, 2190, 950, 2290, 860, 2330, 820, 2400, 700, 2460, 510, 2420, 510, 2330]], f: [[668, 1660, 818, 1660, 818, 1950, 800, 2130, 672, 2130]] } },
   { id: 'crescent', name: 'هلال', c: 'sky', g: 'night desert', st: 1.05, fix: 1, mv: { sk: [-200, 1150, 0, 1], ex: [.9, 0, 0, 0] } },
-  { id: 'palms', name: 'نخيل', c: 'land', g: 'desert dawn', st: 1.22, mv: { ry: [540, 1700, .28, 900], fg: [1690, 90, .28, 0], ex: [0, 1, 0, 0] } },
+  { id: 'palms', clip: 1, name: 'نخيل', c: 'land', g: 'desert dawn', st: 1.22, mv: { ry: [540, 1700, .28, 900], fg: [1690, 90, .28, 0], ex: [0, 1, 0, 0] } },
   { id: 'sunrays', name: 'أشعة وسحاب', c: 'sky', g: 'clouds dawn', st: 1.12, mv: { sk: [930, 1540, 9, 0], ry: [544, 1345, .5, 900], sw: [1580, 2000, .4, 0] } },
   { id: 'roses', name: 'ورد', c: 'green', g: 'garden', st: 1.15, mv: { sw: [1040, 2000, .22, 0], ex: [0, 2, 0, 0] } },
   { id: 'moonsea', name: 'قمر وبحر', c: 'sea', g: 'night sea', st: 1.05, fix: 1, mv: { wt: [1352, 2100, 1.3, 0], sk: [1370, 2100, 0, .8], ex: [.7, 0, 0, 0] } },
