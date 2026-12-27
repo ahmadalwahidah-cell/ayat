@@ -3,7 +3,7 @@ import * as M from '../lib/mediabunny.min.mjs';
 import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js';
 import { voice, wordsLike } from './align.js';
 import { verseLayer, titleLayer } from './text.js';
-import { W, H, Renderer, SCENES, fit, measure, mask, veil, backing, readyScene } from './scene.js';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
@@ -56,7 +56,7 @@ export async function recite(rec, c, a, b, tick = () => { }) {
 
 // ---- backgrounds ----
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
-export class Ready { constructor(s) { this.s = s; this.seed = Math.random() * 40; this.flip = !s.fix && Math.random() < .5; } async init() { this.img ||= await readyScene(this.s); if (this.s.kind === 6) this.m ||= mask(this.s.m); this.look = { cy: this.s.cy || 800, shade: this.s.st }; }
+export class Ready { constructor(s) { this.s = s; this.seed = Math.random() * 40; this.flip = !s.fix && Math.random() < .5; } async init() { this.img ||= await readyScene(this.s); if (this.s.kind === 6) this.m ||= mask(this.s.m); if (this.s.kind === 3) this.m ||= fogmap(this.img); this.look = { cy: this.s.cy || 800, shade: this.s.st }; }
   at(t, dur) { return { a: this.img, kind: this.s.kind, mv: this.s.mv, m: this.m, t, seed: this.seed, flip: this.flip, za: [540, 1000, 1 + .055 * t / dur, 0] }; } }
 export class Photos {
   constructor(files) { this.files = files; }

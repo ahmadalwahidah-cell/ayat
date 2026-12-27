@@ -20,7 +20,7 @@ export const SCENES = [
   { id: 'canyon', name: 'أخدود', c: 'land', g: 'desert dawn', st: 1.35, mv: { wt: [1370, 2100, .9, 0], fg: [1210, 90, .2, .2] }, m: { w: [[770, 1905, 830, 1865, 800, 1915, 770, 1960, 740, 2020, 720, 2090, 740, 2200, 800, 2310, 860, 2410, 950, 2500, 1060, 2576, 920, 2576, 840, 2480, 750, 2350, 715, 2280, 685, 2190, 665, 2070, 705, 2000]] } },
   { id: 'aurora', name: 'شفق', c: 'sky', g: 'night', st: 1.05, mv: { sk: [-200, 950, 0, 1], au: [880, 1420, 1, 0], ex: [.8, 0, 0, 0] } },
   { id: 'river', name: 'نهر', c: 'sea', g: 'garden', st: 1.22, mv: { wt: [1330, 2100, 1.2, 0], sw: [860, 1420, 9, 1] }, m: { w: [[440, 1800, 840, 1772, 700, 1802, 690, 1830, 900, 1885, 1060, 1935, 1449, 1995, 1449, 2576, 570, 2576, 480, 2400, 420, 2250, 310, 2190, 420, 2090, 430, 2010, 310, 1965, 250, 1930, 310, 1850]], n: [[280, 2025, 412, 2025, 412, 2098, 280, 2098], [318, 1880, 418, 1880, 418, 1928, 318, 1928], [438, 1880, 514, 1880, 514, 1915, 438, 1915], [748, 1892, 816, 1892, 816, 1925, 748, 1925], [1128, 1962, 1224, 1962, 1224, 2008, 1128, 2008], [890, 2220, 1025, 2220, 1025, 2294, 890, 2294], [412, 2250, 592, 2250, 592, 2340, 412, 2340], [484, 2412, 562, 2412, 562, 2478, 484, 2478]] } },
-  { id: 'mistmount', name: 'جبال زرقاء', c: 'land', g: 'dawn clouds', st: 1.2, mv: { fg: [1430, 190, .5, 0] } },
+  { id: 'mistmount', name: 'جبال زرقاء', c: 'land', g: 'dawn clouds', st: 1.2, mv: { fg: [1430, 200, .72, 0] } },
   { id: 'turquoise', name: 'شاطئ هادئ', c: 'sea', g: 'sea dawn', st: 1.6, mv: { wt: [1108, 1960, 1.3, 0] } },
   { id: 'aboveclouds', name: 'فوق السحاب', c: 'sky', g: 'clouds dawn', st: 1.12, mv: { sk: [1350, 2200, 10, 0] } },
   { id: 'olive', name: 'زيتون', c: 'green', g: 'garden dawn', st: 1.4, mv: { sw: [1080, 1640, 12, 1] } },
@@ -31,7 +31,7 @@ export const SCENES = [
   { id: 'sunrise', name: 'بحر وشروق', c: 'sea', g: 'sea dawn clouds', st: 1.18, mv: { sk: [-200, 1270, 9, 0], wt: [1288, 2100, 1.4, 0] } },
   { id: 'alplake', name: 'بحيرة وجبال', c: 'sea', g: 'garden clouds', st: 1.3, mv: { wt: [1305, 2100, 1, 0], fg: [1110, 100, .38, 0] }, m: { w: [[0, 1762, 470, 1747, 1449, 1747, 1449, 2576, 560, 2576, 480, 2450, 430, 2330, 230, 2250, 80, 2130, 0, 2085]], n: [[695, 2180, 870, 2180, 870, 2245, 695, 2245], [585, 2390, 716, 2390, 716, 2485, 585, 2485], [838, 2335, 1026, 2335, 1026, 2465, 838, 2465], [60, 2040, 172, 2040, 172, 2105, 60, 2105]] } },
   { id: 'pinkclouds', name: 'سحاب وردي', c: 'sky', g: 'clouds dawn', st: 1.12, mv: { sk: [1080, 2200, 8, 0] } },
-  { id: 'foggypine', name: 'غابة وضباب', c: 'green', g: 'garden rain', st: 1.28, mv: { fg: [1080, 290, .42, .1], ex: [0, 1, 0, 0] } },
+  { id: 'foggypine', name: 'غابة وضباب', c: 'green', g: 'garden rain', st: 1.28, mv: { fg: [1080, 300, .5, .1], ex: [0, 1, 0, 0] } },
   { id: 'wheat', name: 'سنابل', c: 'green', g: 'garden dawn', st: 1.4, mv: { sw: [1290, 2200, 15, 0], fg: [0, 1, 0, .08] } },
   { id: 'raindrops', name: 'مطر وبحيرة', c: 'sea', g: 'rain sea', st: 1.4, mv: { sk: [-200, 1060, 10, 0], wt: [1282, 2100, 1, 1], fg: [1150, 110, .36, 0] } },
   { id: 'bamboo', name: 'خيزران', c: 'green', g: 'garden', st: 1.42, mv: { sw: [780, 1800, 14, 1], sk: [-200, 760, 6, 0] } },
@@ -51,9 +51,9 @@ void main(){
  vec2 q=v*S;if(fl>.5&&K>0)q.x=1080.-q.x;vec3 c;
  if(K==0){vec2 a=(q-za.xy)/za.z+za.xy,b=(q-zb.xy)/zb.z+zb.xy;c=texture2D(A,clamp(a/S,.0005,.9995)).rgb;if(mixB>0.)c=mix(c,texture2D(B,clamp(b/S,.0005,.9995)).rgb,mixB);}
  else{
-  vec2 p=(q-za.xy)/za.z+za.xy,F=vec2(0.),D=vec2(0.);vec2 M=K==6?texture2D(B,clamp(p/S,.0005,.9995)).rg:vec2(1.,0.);float y=p.y,x=p.x;vec2 r=vec2(x/150.,y/42.);float s=seed,sl=0.,gu=0.;
+  vec2 p=(q-za.xy)/za.z+za.xy,F=vec2(0.),D=vec2(0.);vec2 M=K==6||K==3?texture2D(B,clamp(p/S,.0005,.9995)).rg:vec2(1.,0.);float y=p.y,x=p.x;vec2 r=vec2(x/150.,y/42.);float s=seed,sl=0.,gu=0.,fw=0.;
   if(K==1){float sun=1.-exp(-(pow((x-540.)/170.,2.)+pow((y-1110.)/120.,2.)));float m=band(y,-200.,1075.,140.)*sun;F=vec2(11.*m,-1.2*m);float w=band(y,1165.,1575.,50.);F.y+=band(y,1190.,1500.,70.)*7.;float k=w*(1.2+3.2*clamp((y-1150.)/330.,0.,1.));D=vec2(fb(r+vec2(T*.42,s))-fb(r-vec2(T*.36,s+9.)),fb(r+vec2(T*.5,s+21.))-fb(r-vec2(T*.31,s+33.)))*k*2.6;}
-  if(K==3){F.x=band(y,-200.,730.,150.)*9.;}
+  if(K==3){F.x=band(y,-200.,730.,150.)*14.;fw=M.r;float fd=smoothstep(.55,1.,fw);F+=vec2(9.,-1.)*fd;D+=(vec2(fb(p/150.+vec2(T*.2,s)),fb(p/150.+vec2(s,T*.24)))-.5)*20.*fd;}
   if(K==4){float t=clamp((y-1120.)/780.,0.,1.);float L=y<1330.?mix(420.,300.,clamp((y-1100.)/230.,0.,1.)):mix(300.,540.,clamp((y-1330.)/230.,0.,1.));float R=y<1330.?mix(660.,900.,clamp((y-1100.)/230.,0.,1.)):mix(880.,1040.,clamp((y-1440.)/160.,0.,1.));
    float w=band(y,1105.,1960.,40.)*clamp((x-L)/40.,0.,1.)*clamp((R-x)/40.,0.,1.);D=vec2(fb(r+vec2(T*.42,s))-fb(r-vec2(T*.36,s+9.)),fb(r+vec2(T*.5,s+21.))-fb(r-vec2(T*.31,s+33.)))*w*(2.+4.6*t)*2.4;
    float g=band(y,-200.,1050.,200.)*clamp(abs(x-560.)/300.-.35,0.,1.);D+=vec2(fb(p/150.+vec2(T*.28,s))-.5,.5*(fb(p/150.-vec2(T*.22,s+5.))-.5))*g*7.;}
@@ -70,14 +70,14 @@ void main(){
   if(K==2)c=tx(p+D);else c=mix(tx(p+D-F*(fract(ph+.5)-.5)*7.),tx(p+D-F*(ph-.5)*7.),wm);
   if(K==2){float b=band(y,-100.,1390.,50.);vec3 e=(tx(p+vec2(5.,0.))+tx(p-vec2(5.,0.))+tx(p+vec2(0.,5.))+tx(p-vec2(0.,5.)))*.25;vec3 hi=max(c-e,0.)*b;float k=clamp((n(p/15.+vec2(T*.9,s))-.3)*2.2,0.,1.);c+=hi*(k*2.5-.8);
    float f=smoothstep(.38,.8,fb(vec2(x/420.+T*.035,y/120.+s)))*exp(-pow((y-1330.)/70.,2.))*.10;c=mix(c,vec3(.59,.55,.43),f);}
-  if(K==3){float lum=dot(c,vec3(.3,.59,.11));float g=.35+.65*clamp((lum-.42)/.25,0.,1.)*band(y,860.,1960.,60.);
-   float f1=smoothstep(.36,.76,fb(vec2(x/330.-T*.075,y/150.+s)))*exp(-pow((y-1210.)/270.,2.))*.80,f2=smoothstep(.36,.76,fb(vec2(x/300.+T*.055,y/120.+s+17.)))*exp(-pow((y-1010.)/140.,2.))*.66,f3=smoothstep(.36,.76,fb(vec2(x/360.-T*.1,y/170.+s+31.)))*exp(-pow((y-1690.)/210.,2.))*.62;
-   float a=(1.-(1.-f1)*(1.-f2)*(1.-f3))*g;c=mix(c,vec3(.88,.9,.92),a);}
+  if(K==3){float lum=dot(c,vec3(.3,.59,.11));float g=.5+.5*clamp((lum-.42)/.25,0.,1.)*band(y,860.,1960.,60.);
+   float f1=smoothstep(.36,.76,fb(vec2(x/330.-T*.24,y/150.+s)))*exp(-pow((y-1210.)/270.,2.))*.95,f2=smoothstep(.36,.76,fb(vec2(x/300.+T*.19,y/120.+s+17.)))*exp(-pow((y-1010.)/140.,2.))*.85,f3=smoothstep(.36,.76,fb(vec2(x/360.-T*.3,y/170.+s+31.)))*exp(-pow((y-1690.)/210.,2.))*.9;
+   float a=(1.-(1.-f1)*(1.-f2)*(1.-f3))*g;c=mix(c,vec3(.88,.9,.92),a);float bl=smoothstep(.34,.7,fb(vec2(x/240.-T*.26,y/95.+T*.05+s+41.)));float b2=smoothstep(.4,.72,fb(vec2(x/150.-T*.36,y/70.-T*.06+s+63.)));c=mix(c,c*vec3(.60,.65,.73),fw*(1.-bl)*.85);c+=fw*b2*bl*.07;}
   if(K==6){
    if(M.g>.01){float g1=fract(T/1.5+.13),g2=fract(g1+.5);vec2 d=vec2(0.,120.);c=mix(c,mix(tx(p-d*(g2-.5)+D),tx(p-d*(g1-.5)+D),1.-abs(2.*g1-1.)),M.g);}
    if(wt.z>0.)c*=1.+sl*.09;if(gu>0.)c*=1.+gu*.07;
    if(sk.w>0.){vec3 e=(tx(p+vec2(5.,0.))+tx(p-vec2(5.,0.))+tx(p+vec2(0.,5.))+tx(p-vec2(0.,5.)))*.25;vec3 hi=max(c-e,0.)*band(y,sk.x,sk.y,50.);float k=clamp((n(p/15.+vec2(T*.9,s))-.3)*2.2,0.,1.);c+=hi*(k*2.7-.85)*sk.w;}
-   if(fg.z>0.){float f1=smoothstep(.36,.76,fb(vec2(x/330.-T*.14,y/150.+s)))*exp(-pow((y-fg.x)/fg.y,2.)),f2=smoothstep(.36,.76,fb(vec2(x/300.+T*.11,y/120.+s+17.)))*exp(-pow((y-fg.x+fg.y*.5)/(fg.y*.7),2.))*.8;float lm=dot(c,vec3(.3,.59,.11));c=mix(c,mix(vec3(.88,.9,.92),c/max(lm,.02)*.8,.25)*(.45+.55*smoothstep(.1,.6,lm)),(1.-(1.-f1)*(1.-f2))*fg.z);}
+   if(fg.z>0.){float f1=smoothstep(.36,.76,fb(vec2(x/330.-T*.23,y/150.+s)))*exp(-pow((y-fg.x)/fg.y,2.)),f2=smoothstep(.36,.76,fb(vec2(x/300.+T*.18,y/120.+s+17.)))*exp(-pow((y-fg.x+fg.y*.5)/(fg.y*.7),2.))*.8;float lm=dot(c,vec3(.3,.59,.11));c=mix(c,mix(vec3(.88,.9,.92),c/max(lm,.02)*.8,.25)*(.45+.55*smoothstep(.1,.6,lm)),(1.-(1.-f1)*(1.-f2))*fg.z);}
    if(fg.w>0.){float q0=fb(vec2(p.x/260.-T*.05+p.y/900.,p.y/420.+s));c*=1.+fg.w*(clamp(q0*1.6-.5,0.,1.)-.45)*band(y,-100.,1500.,250.);}
    if(wt.w>0.){for(int i=0;i<2;i++){float I=float(i);vec2 cs=vec2(I<.5?15.:37.,I<.5?330.:620.);vec2 u=q+vec2(q.y*.07,0.);float col=floor(u.x/cs.x);float yy=u.y-T*(I<.5?1500.:2100.)-h(vec2(col,I+s))*cs.y*7.;float ro=floor(yy/cs.y);float e=h(vec2(col,ro+I*50.));vec2 f=vec2(fract(u.x/cs.x)-.2-.6*e,fract(yy/cs.y));float ln=(I<.5?.13:.15)*(.6+.6*e);float a=smoothstep((I<.5?.07:.045),0.,abs(f.x))*smoothstep(0.,ln*.5,f.y)*smoothstep(ln,ln*.6,f.y)*step(.35,e);c+=vec3(.9,.95,1.)*a*(.10+.16*e)*wt.w;}}
   }
@@ -157,5 +157,11 @@ export function backing(x, src, parts, dark, low, al) { // the sky falls gently 
   m.globalCompositeOperation = 'copy'; m.globalAlpha = 0; m.fillRect(0, 0, VW, VH); m.globalCompositeOperation = 'lighter'; for (const [v, w] of parts) if (w > 0) { m.globalAlpha = Math.min(1, w); m.drawImage(v, 0, 0); }
   q.globalCompositeOperation = 'copy'; q.globalAlpha = 1; q.drawImage(e.canvas, 0, 0, 216, 384); q.globalCompositeOperation = 'multiply'; const n = Math.round(255 * .74); q.fillStyle = `rgb(${n},${n},${n})`; q.fillRect(0, 0, 216, 384); q.globalCompositeOperation = 'destination-in'; q.drawImage(m.canvas, 0, 0, 216, 384);
   x.drawImage(q.canvas, 0, 0, W, H);
+}
+export function fogmap(img) { // where a picture is fog: bright areas, kept clear of the trees, soft at the edge
+  const w = 108, h = 192, c = canvas(w, h), x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, w, h); const d = x.getImageData(0, 0, w, h), sm = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+  let a = new Float32Array(w * h); for (let i = 0; i < a.length; i++) { const y = Math.floor(i / w) * 10; a[i] = sm(((d.data[i * 4] * .3 + d.data[i * 4 + 1] * .59 + d.data[i * 4 + 2] * .11) / 255 - .42) / .2) * sm((y - 850) / 90); }
+  const pass = (n, f) => { for (let k = 0; k < n; k++) { const b = new Float32Array(a.length); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const L = []; for (const [u, v] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) L.push(a[Math.min(h - 1, Math.max(0, j + v)) * w + Math.min(w - 1, Math.max(0, i + u))]); b[j * w + i] = f(L); } a = b; } };
+  pass(2, L => Math.min(...L)); pass(7, L => L.reduce((p, q) => p + q, 0) / 5); for (let i = 0; i < a.length; i++) { d.data[i * 4] = 255 * Math.min(1, a[i] * 1.25); d.data[i * 4 + 1] = d.data[i * 4 + 2] = 0; d.data[i * 4 + 3] = 255; } x.putImageData(d, 0, 0); return c;
 }
 export async function readyScene(s) { const i = await loadImg(new URL(`photos/${s.id}.jpg`, root).href); return fit(i, i.naturalWidth, i.naturalHeight); }
