@@ -109,7 +109,7 @@ export class Movie {
     const { p, look } = this, D = p.dur; x.globalAlpha = 1; x.drawImage(R.draw({ ...b, cy: look.cy, shade: look.shade }), 0, 0, W, H);
     // the very first frame is already complete: phones use it as the cover
     const al = Math.min(1, Math.max(0, (D - .5 - t) / .5)), now = p.segs.findIndex(s => t >= s.t0 && t < s.t1), u = now > 0 ? Math.min(1, (t - p.segs[now].t0) / .6) : 1, out = now === p.segs.length - 1 ? Math.min(1, (p.segs[now].t1 - t) / .24) : 1, v = ease(u);
-    const parts = [[this.tv, al * .8]]; if (now >= 0) { parts.push([this.veils[now], v * out]); if (v < 1) parts.push([this.veils[now - 1], 1 - v]); } const B = i => this.lay[Math.max(0, i)].bottom, low = now < 0 ? B(this.lay.length - 1) : v < 1 ? B(now - 1) + (B(now) - B(now - 1)) * v : B(now); backing(x, x.canvas, parts, this.dark, low, al);
+    const parts = [[this.tv, al * .5]]; if (now >= 0) { parts.push([this.veils[now], v * out]); if (v < 1) parts.push([this.veils[now - 1], 1 - v]); } const B = i => this.lay[Math.max(0, i)].bottom, low = now < 0 ? B(this.lay.length - 1) : v < 1 ? B(now - 1) + (B(now) - B(now - 1)) * v : B(now); backing(x, x.canvas, parts, this.dark, low, al);
     if (al > 0) { x.globalAlpha = al; x.drawImage(this.title.c, 0, 0); }
     if (now < 0) return this.end(x, t); const L = this.lay[now]; x.globalAlpha = out; if (u >= 1) { x.drawImage(L.c, 0, 0); return this.end(x, t); }
     // the new screen replaces the old one from right to left, so there is always a verse to read

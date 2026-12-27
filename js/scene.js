@@ -137,7 +137,7 @@ export function veil(l) {
 }
 let V = null;
 export function backing(x, src, parts, dark, low, al) { // the sky falls gently into shade as far as the verse reaches, and the picture blurs behind the text
-  if (al > 0) { const g = x.createLinearGradient(0, 0, 0, H), k = v => { const n = Math.round(255 * (1 - dark * al * v)); return `rgb(${n},${n},${n})`; }, end = Math.min(1500, low + 60); g.addColorStop(0, k(.5)); g.addColorStop(.07, k(.62)); g.addColorStop(.16, k(.95)); g.addColorStop(end / H, k(1)); for (let i = 1; i <= 8; i++) { const u = i / 8; g.addColorStop((end + 400 * u) / H, k(1 - u * u * (3 - 2 * u))); } x.globalCompositeOperation = 'multiply'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+  if (al > 0) { const g = x.createLinearGradient(0, 0, 0, H), k = v => { const n = Math.round(255 * (1 - dark * al * v)); return `rgb(${n},${n},${n})`; }, end = Math.min(1500, low + 60); for (let i = 0; i <= 8; i++) { const u = i / 8; g.addColorStop(u * .25, k(.55 + .45 * u * u * (3 - 2 * u))); } g.addColorStop(end / H, k(1)); for (let i = 1; i <= 8; i++) { const u = i / 8; g.addColorStop((end + 400 * u) / H, k(1 - u * u * (3 - 2 * u))); } x.globalCompositeOperation = 'multiply'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
   V ||= [canvas(270, 480), canvas(54, 96), canvas(54, 96), canvas(216, 384), canvas(VW, VH)].map(c => { const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; return q; });
   const [a, b, e, q, m] = V; a.globalCompositeOperation = b.globalCompositeOperation = 'copy'; a.drawImage(src, 0, 0, 270, 480); // already shaded
   b.drawImage(a.canvas, 0, 0, 54, 96);
