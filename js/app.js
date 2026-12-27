@@ -1,6 +1,6 @@
 import { state, loadQuran, search, ayah, count, name, num } from './quran.js';
 import { loadFonts } from './text.js';
-import { SCENES, LIKE } from './scene.js';
+import { SCENES, LIKE, GROUPS } from './scene.js';
 import { recite, Movie, Ready, Photos, Clip, save, MAXLEN } from './make.js';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
 const S = { c: 0, a: 0, b: 0, rec: 'shuraim', bg: 'scene', scene: 'stream', files: [], video: null, how: 'topic', topic: '' };
@@ -26,7 +26,8 @@ function refs() {
   $('fr').replaceChildren(...O(1, n)); $('to').replaceChildren(...O(S.a, Math.min(n, S.a + 39))); $('fr').value = S.a; $('to').value = S.b;
 }
 function showHow() { press($('how'), b => b.dataset.v === S.how); for (const k of ['topic', 'ref', 'find']) $('p-' + k).hidden = S.how !== k; if (S.how === 'topic') showTopic(); }
-function showBg() { press($('bgk'), b => b.dataset.v === S.bg); $('scenes').hidden = S.bg !== 'scene'; $('photos').hidden = S.bg !== 'photo'; $('video').hidden = S.bg !== 'video'; press($('scenes'), b => b.dataset.v === S.scene); }
+let group = '', wide = false;
+function showBg() { press($('bgk'), b => b.dataset.v === S.bg); $('scenes').hidden = S.bg !== 'scene'; $('photos').hidden = S.bg !== 'photo'; $('video').hidden = S.bg !== 'video'; press($('scenes'), b => b.dataset.v === S.scene); $('groups').hidden = S.bg !== 'scene'; press($('groups'), b => b.dataset.v === group); [...$('scenes').children].forEach((b, i) => { b.hidden = b.id === 'alls' ? !!group || wide : group ? b.dataset.c !== group : !wide && i >= 11 && b.dataset.v !== S.scene; }); }
 let every = false; const showRec = () => { const L = [...$('rec').children].filter(b => b.dataset.v), top = state.lib.top; L.forEach((b, i) => { b.setAttribute('aria-pressed', b.dataset.v === S.rec); b.hidden = !every && i >= top && b.dataset.v !== S.rec; }); $('allr').hidden = L.length <= top; $('allr').textContent = every ? 'أقل' : `كل القراء (${num(L.length)})`; };
 function mine() { $('mine').replaceChildren(...S.files.map((f, i) => { const d = el('div'), u = URL.createObjectURL(f); d.style.backgroundImage = `url(${u})`; const x = el('button', { textContent: '×', onclick: () => { S.files.splice(i, 1); pics = null; mine(); change(); } }); x.setAttribute('aria-label', 'حذف الصورة'); d.append(x); return d; })); }
 
@@ -77,7 +78,9 @@ $('luck').onclick = () => { const p = pick(state.lib.passages.filter(p => has(p.
 if (/Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter/i.test(navigator.userAgent)) $('inapp').hidden = false; // opened inside another app
 let recs = [], fonts = null;
 try {
-  $('scenes').append(...SCENES.map(s => { const b = el('button', { onclick: () => { S.scene = s.id; showBg(); change(); } }, el('span', { textContent: s.name })); b.dataset.v = s.id; b.style.backgroundImage = `url(photos/s/${s.id}.jpg)`; return b; }));
+  const kids = SCENES.map(s => { const b = el('button', { onclick: () => { S.scene = s.id; showBg(); change(); } }, el('img', { loading: 'lazy', decoding: 'async', alt: '', src: `photos/s/${s.id}.jpg` }), el('span', { textContent: s.name })); b.dataset.v = s.id; b.dataset.c = s.c; return b; });
+  $('scenes').append(...kids, el('button', { id: 'alls', className: 'all', onclick: () => { wide = true; showBg(); } }, el('b', { textContent: num(SCENES.length) }), 'كل المناظر'));
+  $('groups').append(...[['', 'الكل'], ...GROUPS].map(([v, n]) => { const b = el('button', { textContent: n, onclick: () => { group = v; showBg(); } }); b.dataset.v = v; return b; }));
   fonts = loadFonts(); fonts.catch(() => { }); await loadQuran();
   recs = state.lib.reciters.filter(r => !demo || Object.keys(globalThis.DEMO).some(k => k.startsWith(r.id + '/')));
   $('rec').append(...recs.map(r => { const b = el('button', { textContent: r.name, onclick: () => { S.rec = r.id; showRec(); change(); } }); b.dataset.v = r.id; return b; }), el('button', { id: 'allr', className: 'more', onclick: () => { every = !every; showRec(); } }));
