@@ -45,7 +45,7 @@ async function build() {
     const p = await recite(rec, S.c, S.a, S.b, () => live() && wait('نجيب التلاوة', ++k / n)); if (!live()) return;
     if (p.dur > MAXLEN) { wait(null); btn('قلل عدد الآيات'); return say(`المقطع طويل (${num(Math.round(p.dur))} ثانية). قلل عدد الآيات، الحد دقيقتين ونص.`, 1); }
     wait('نجهز الصورة', .9); const bg = S.bg === 'scene' ? new Ready(SCENES.find(s => s.id === S.scene)) : S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video));
-    const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('سو المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ثانية`;
+    await (fonts ||= loadFonts()).catch(e => { fonts = null; throw e; }); const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('سو المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ثانية`;
   } catch (e) { console.error(e); if (live()) { wait(null); btn('ما ضبط، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'صار خلل، حاول مرة ثانية.', 1); } }
 }
 $('play').onclick = () => {
@@ -75,10 +75,10 @@ $('make').onclick = async () => {
 $('luck').onclick = () => { const p = pick(state.lib.passages.filter(p => has(p.c, p.a, p.b) && !(p.c === S.c && p.a === S.a))); S.rec = pick(recs.slice(0, state.lib.top)).id; showRec(); S.topic = ''; S.how = 'topic'; choose(p); showHow(); };
 
 if (/Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter/i.test(navigator.userAgent)) $('inapp').hidden = false; // opened inside another app
-let recs = [];
+let recs = [], fonts = null;
 try {
-  $('scenes').append(...SCENES.map(s => { const b = el('button', { onclick: () => { S.scene = s.id; showBg(); change(); } }, el('span', { textContent: s.name })); b.dataset.v = s.id; b.style.backgroundImage = `url(photos/${s.id}.jpg)`; return b; }));
-  await Promise.all([loadQuran().then(() => wait('لحظة، نجهز لك الصفحة', .5)), loadFonts()]);
+  $('scenes').append(...SCENES.map(s => { const b = el('button', { onclick: () => { S.scene = s.id; showBg(); change(); } }, el('span', { textContent: s.name })); b.dataset.v = s.id; b.style.backgroundImage = `url(photos/s/${s.id}.jpg)`; return b; }));
+  fonts = loadFonts(); fonts.catch(() => { }); await loadQuran();
   recs = state.lib.reciters.filter(r => !demo || Object.keys(globalThis.DEMO).some(k => k.startsWith(r.id + '/')));
   $('rec').append(...recs.map(r => { const b = el('button', { textContent: r.name, onclick: () => { S.rec = r.id; showRec(); change(); } }); b.dataset.v = r.id; return b; }), el('button', { id: 'allr', className: 'more', onclick: () => { every = !every; showRec(); } }));
   const T = TOP.filter(t => { const w = t[1].split('|'); return state.lib.passages.some(p => has(p.c, p.a, p.b) && p.t.split(' ').some(x => w.includes(x))); }); $('topics').append(...T.map(t => el('button', { textContent: t[0], onclick: () => { S.topic = S.topic === t[0] ? '' : t[0]; showTopic(); } })));
