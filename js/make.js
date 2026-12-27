@@ -19,8 +19,8 @@ export async function ayahAudio(rec, c, v) {
       const b = await pull(k); const A = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
       const a = await new A(1, RATE, RATE).decodeAudioData(b); const L = a.getChannelData(0); if (a.numberOfChannels > 1) { const R = a.getChannelData(1); for (let i = 0; i < L.length; i++) L[i] = (L[i] + R[i]) / 2; }
       return L;
-    } catch (e) { err = e; if (e.gone) throw new Error(`تسجيل هذي الآية مو متوفر بصوت ${rec.name}. اختر قارئ ثاني.`); await new Promise(r => setTimeout(r, 500 * (k + 1))); }
-    throw new Error('تعذر تحميل التلاوة. تأكد من الإنترنت وحاول مرة ثانية.', { cause: err });
+    } catch (e) { err = e; if (e.gone) throw new Error(`تسجيل هذه الآية غير متوفر بصوت ${rec.name}. اختر قارئًا آخر.`); await new Promise(r => setTimeout(r, 500 * (k + 1))); }
+    throw new Error('تعذّر تحميل التلاوة. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.', { cause: err });
   })(); cache.set(key, p); p.catch(() => cache.delete(key)); return p;
 }
 
@@ -30,7 +30,7 @@ async function listen(rec, c, v, x) { // word times for a reciter who has no tim
   const dur = x.length / RATE, plain = wordTimes(null, c, v, dur); if (size(c, v) < 40) { const B = voice(x), k = (B.b - B.a) / 40 / (plain.end - plain.t[0]), s = B.a / 40; return { t: plain.t.map(t => s + (t - plain.t[0]) * k), end: B.b / 40 + .02, sure: plain.t.map(() => false) }; }
   const cl = await cleanRefs(), m = cl.m[c - 1][v - 1], ids = [...cl.ids.filter((_, k) => m >> k & 1), ...cl.ids.filter((_, k) => !(m >> k & 1))].filter(id => id !== rec.id && (!local || local[`${id}/${z3(c)}${z3(v)}`])).slice(0, 3);
   const refs = (await Promise.all(ids.map(async id => { const key = id + c + ':' + v; if (known.has(key)) return known.get(key); try { const T = await loadTiming(id); if (!T[c - 1][v - 1]) return null; const r = state.lib.reciters.find(q => q.id === id), y = await ayahAudio(LIGHT[id] ? { id, dir: LIGHT[id], name: r.name } : r, c, v), o = { v: voice(y), t: wordTimes(T, c, v, y.length / RATE).t }; known.set(key, o); return o; } catch { return null; } }))).filter(Boolean);
-  if (!refs.length) throw new Error('تعذر تجهيز توقيت الآيات. تأكد من الإنترنت وحاول مرة ثانية.');
+  if (!refs.length) throw new Error('تعذّر تجهيز توقيت الآيات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
   return wordsLike(refs, voice(x));
 }
 // sound track + verse screens for c:a-b
@@ -60,7 +60,7 @@ export class Photos {
   constructor(files) { this.files = files; }
   async init() {
     if (this.im) return; this.im = [];
-    for (const f of this.files) { const u = URL.createObjectURL(f); try { const i = new Image(); i.src = u; await i.decode(); const w = i.naturalWidth, h = i.naturalHeight; this.im.push({ c: fit(i, w, h), wide: w / h > .86 }); } catch { throw new Error('ما قدرت أفتح الصورة: ' + f.name); } finally { URL.revokeObjectURL(u); } }
+    for (const f of this.files) { const u = URL.createObjectURL(f); try { const i = new Image(); i.src = u; await i.decode(); const w = i.naturalWidth, h = i.naturalHeight; this.im.push({ c: fit(i, w, h), wide: w / h > .86 }); } catch { throw new Error('تعذّر فتح الصورة: ' + f.name); } finally { URL.revokeObjectURL(u); } }
     const m = this.im.map(x => measure(x.c, x.wide)), any = this.im.some(x => x.wide), all = this.im.every(x => x.wide);
     this.look = { cy: any ? 560 : (m.length === 1 ? m[0].cy : 820), shade: Math.max(...m.map(x => x.shade)) + (any && !all ? .15 : 0) };
   }
@@ -74,7 +74,7 @@ export class Clip { // the visitor's own video, its sound is dropped
   constructor(file) { this.file = file; }
   async init() {
     if (this.v) return; const v = this.v = document.createElement('video'); v.muted = true; v.playsInline = true; v.loop = true; v.preload = 'auto'; v.src = URL.createObjectURL(this.file);
-    await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error('ما قدرت أفتح الفيديو، جرّب مقطع ثاني')); setTimeout(() => j(new Error('الفيديو ما انفتح، جرّب مقطع ثاني')), 20000); v.load(); });
+    await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error('تعذّر فتح الفيديو، جرّب مقطعًا آخر')); setTimeout(() => j(new Error('لم يُفتح الفيديو، جرّب مقطعًا آخر')), 20000); v.load(); });
     this.wide = v.videoWidth / v.videoHeight > .86; this.len = v.duration; if (!(this.len > 1)) throw new Error('الفيديو قصير جدًا'); this.cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; });
     const L = []; for (const k of [.1, .5, .85]) { await this.seek(this.len * k); L.push(measure(fit(v, v.videoWidth, v.videoHeight, this.cv[0]), this.wide)); } this.look = { cy: this.wide ? 560 : L[1].cy, shade: Math.max(...L.map(x => x.shade)) }; await this.seek(0);
   }
@@ -119,8 +119,8 @@ export class Movie {
 
 export async function save(mv, tick, stop = () => false) {
   const { p, bg } = mv, n = Math.round(p.dur * FPS); let w = W, h = H, bit = 9e6; const VC = globalThis.TEST_CODEC || 'avc';
-  if (!('VideoEncoder' in globalThis)) throw new Error('المتصفح قديم وما يقدر يصنع الفيديو. حدّث الجهاز أو افتح الموقع من كروم.');
-  if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) { w = 720; h = 1280; bit = 5e6; if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) throw new Error('هذا المتصفح ما يقدر يصنع الفيديو. افتح الموقع من سفاري أو كروم محدّث.'); }
+  if (!('VideoEncoder' in globalThis)) throw new Error('هذا المتصفح قديم ولا يستطيع إنشاء الفيديو. حدّث جهازك أو افتح الموقع في كروم.');
+  if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) { w = 720; h = 1280; bit = 5e6; if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) throw new Error('هذا المتصفح لا يستطيع إنشاء الفيديو. افتح الموقع في نسخة حديثة من سفاري أو كروم.'); }
   if (!(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 192000 }))) (await import('../lib/mediabunny-aac-encoder.min.mjs')).registerAacEncoder();
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'high'; x.setTransform(w / W, 0, 0, h / H, 0, 0);
   const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(cv, { codec: VC, bitrate: bit, keyFrameInterval: 2 }), as = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });

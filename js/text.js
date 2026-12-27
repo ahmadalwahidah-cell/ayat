@@ -67,6 +67,6 @@ export function verseLayer(tokens, cy, strong) {
       const ls = wrap(tokens, s, 716);
       if (ls && ls.length <= ln) { const lh = s * 2.06, y0 = cy - (ls.length - 1) * lh / 2 + s * .32; const L = ls.map((t, i) => ({ f: 'q', t, s, y: y0 + i * lh })), [a, b] = ink(L), d = a < TOP ? TOP - a : b > BOTTOM ? Math.max(TOP - a, BOTTOM - b) : 0; L.forEach(l => l.y += d); return Object.assign(layer(L, strong), { top: a + d, bottom: b + d }); }
     }
-  throw new Error('المقطع طويل على شاشة وحدة');
+  throw new Error('النص أطول من أن تتسع له شاشة واحدة');
 }
 export const titleLayer = (surah, reciter, strong) => layer([{ f: 'b', t: 'سورة ' + surah, s: 50, y: 376 }, ...(reciter ? [{ f: 'r', t: 'القارئ ' + reciter, s: 36, y: 434 }] : [])], strong);

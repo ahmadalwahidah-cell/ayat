@@ -4,7 +4,7 @@ export const W = 1080, H = 1920;
 // kind = which movement; st = how much the picture is darkened behind the verses
 export const SCENES = [
   { id: 'stream', name: 'جنة وجدول', kind: 4, st: 1.36 }, { id: 'milkyway', name: 'مجرة وصحراء', kind: 2, st: 1.18 }, { id: 'shore', name: 'شاطئ وغروب', kind: 1, st: 1.34 },
-  { id: 'valley', name: 'وادي وضباب', kind: 3, st: 1.3 }, { id: 'rainlight', name: 'مطر ونور', kind: 5, st: 1.26 }];
+  { id: 'valley', name: 'وادٍ وضباب', kind: 3, st: 1.3 }, { id: 'rainlight', name: 'مطر ونور', kind: 5, st: 1.26 }];
 export const LIKE = { dawn: ['valley', 'shore'], night: ['milkyway'], sea: ['shore'], rain: ['rainlight'], desert: ['milkyway'], garden: ['stream'], clouds: ['shore', 'valley', 'rainlight'] };
 
 const VS = `attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}`;
@@ -46,7 +46,7 @@ void main(){
 export class Renderer {
   constructor() {
     this.c = document.createElement('canvas'); this.c.width = W; this.c.height = H;
-    const g = this.g = this.c.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }); if (!g) throw new Error('الجهاز ما يدعم الرسم المطلوب');
+    const g = this.g = this.c.getContext('webgl', { preserveDrawingBuffer: true, antialias: false }); if (!g) throw new Error('هذا الجهاز لا يدعم الرسوم المطلوبة');
     const sh = (t, s) => { const o = g.createShader(t); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); return o; };
     const p = this.p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, VS)); g.attachShader(p, sh(g.FRAGMENT_SHADER, FS)); g.linkProgram(p); if (!g.getProgramParameter(p, g.LINK_STATUS)) throw new Error('link ' + g.getProgramInfoLog(p)); g.useProgram(p);
     g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.bindAttribLocation(p, 0, 'a'); g.vertexAttribPointer(g.getAttribLocation(p, 'a'), 2, g.FLOAT, false, 0, 0);
