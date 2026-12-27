@@ -9,11 +9,13 @@ export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
 const local = globalThis.DEMO || null, packs = {};
 const cache = new Map();
+// same recordings on a second open host, used only when the first one fails
+const SPARE = { afasy: 'Alafasy/mp3', shuraim: 'Shuraym/mp3', sudais: 'Sudais/mp3', basit: 'AbdulBaset/Murattal/mp3', basitm: 'AbdulBaset/Mujawwad/mp3', minshawi: 'Minshawi/Murattal/mp3', minshawim: 'Minshawi/Mujawwad/mp3', shatri: 'Shatri/mp3', rifai: 'Rifai/mp3' };
 
 export async function ayahAudio(rec, c, v) {
   const key = rec.id + z3(c) + z3(v); if (cache.has(key)) return cache.get(key);
-  const f = `${z3(c)}${z3(v)}`, urls = [`https://everyayah.com/data/${rec.dir}/${f}.mp3`, `https://www.everyayah.com/data/${rec.dir}/${f}.mp3`];
-  const pull = async k => { if (local) { if (!local[`${rec.id}/${f}`]) throw new Error('not in demo'); const [o, n] = local[`${rec.id}/${f}`]; packs[rec.id] ||= fetch(new URL(`audio/${rec.id}.mp3`, root)).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); try { return (await packs[rec.id]).slice(o, o + n); } catch (e) { delete packs[rec.id]; throw e; } } const r = await fetch(urls[k % urls.length]); if (r.status === 404) throw Object.assign(new Error('404'), { gone: 1 }); if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); };
+  const f = `${z3(c)}${z3(v)}`, urls = [`https://everyayah.com/data/${rec.dir}/${f}.mp3`, SPARE[rec.id] ? `https://verses.quran.com/${SPARE[rec.id]}/${f}.mp3` : `https://www.everyayah.com/data/${rec.dir}/${f}.mp3`];
+  const pull = async k => { if (local) { if (!local[`${rec.id}/${f}`]) throw new Error('not in demo'); const [o, n] = local[`${rec.id}/${f}`]; packs[rec.id] ||= fetch(new URL(`audio/${rec.id}.mp3`, root)).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); try { return (await packs[rec.id]).slice(o, o + n); } catch (e) { delete packs[rec.id]; throw e; } } const r = await fetch(urls[k % urls.length]); if (r.status === 404 && !(k % 2)) throw Object.assign(new Error('404'), { gone: 1 }); if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); };
   const p = (async () => {
     let err; for (let k = 0; k < 4; k++) try {
       const b = await pull(k); const A = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
