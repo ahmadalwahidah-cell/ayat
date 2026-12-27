@@ -58,21 +58,47 @@ async function listen(rec, c, v, x) { // word times for a reciter who has no tim
   if (!refs.length) throw new Error('تعذّر تجهيز توقيت الآيات. تأكد من الاتصال بالإنترنت، ثم اضغط «حاول مرة أخرى».');
   return wordsLike(refs, voice(x));
 }
+// ---- joining the verses ----
+// every verse is its own file, often cut while the hall is still ringing. The recitation itself is left as it is:
+// the ring is carried on from the last moment of the recording and dies away under a short pause.
+const REST = .5, RING = 1.3, FOOT = .03;
+const rms = (x, a, b) => { let e = 0; a = Math.max(0, a); b = Math.min(x.length, b); for (let i = a; i < b; i++) e += x[i] * x[i]; return Math.sqrt(e / Math.max(1, b - a)); };
+function edges(x, s, e) { // quiet time at each end, and how loud the last moment is against the voice
+  const w = 480, L = rms(x, s, e), q = L * .1; let i = s, j = e; while (i + w < e && rms(x, i, i + w) < q) i += w; while (j - w > i && rms(x, j - w, j) < q) j -= w;
+  return { before: (i - s) / RATE, after: (e - j) / RATE, end: rms(x, e - 1440, e) / (L || 1) };
+}
+function clear(x) { // rumble far below any voice (under 60 Hz), it would stop and start with every verse
+  const y = Float32Array.from(x); for (const Q of [.5412, 1.3066]) { const w = 2 * Math.PI * 60 / RATE, c = Math.cos(w), a = Math.sin(w) / (2 * Q), n = 1 + a, b0 = (1 + c) / 2 / n, a1 = -2 * c / n, a2 = (1 - a) / n; let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < y.length; i++) { const v = y[i], o = b0 * (v - 2 * x1 + x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = v; y2 = y1; y1 = o; y[i] = o; } } return y;
+}
+let hall = null; function room() { // a plain, soft decay, the same every time
+  if (hall) return hall; const n = Math.round(RING * RATE), h = new Float32Array(n); let r = 20267, lp = 0; for (let i = 0; i < n; i++) { r = (r * 1103515245 + 12345) & 0x7fffffff; const t = i / RATE, k = .5 * Math.exp(-t * 2.2) + .04; lp += k * ((r / 0x3fffffff - 1) - lp); h[i] = lp * Math.exp(-t * 5.2) * Math.min(1, i / 240) * Math.min(1, (n - i) / 4800); } return hall = h;
+}
+async function ring(x, e) { // what the hall would have gone on doing after sample e; starts FOOT seconds before it
+  const m = Math.min(e, Math.round(.35 * RATE)), f = Math.round(FOOT * RATE), n = Math.round(RING * RATE), A = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext, c = new A(1, m + n, RATE), b = c.createBuffer(1, m, RATE), h = c.createBuffer(1, n, RATE);
+  const d = b.getChannelData(0); for (let i = 0; i < m; i++) d[i] = x[e - m + i] * Math.min(1, i / 2400); h.getChannelData(0).set(room());
+  const s = c.createBufferSource(), v = c.createConvolver(); v.normalize = false; v.buffer = h; s.buffer = b; s.connect(v); v.connect(c.destination); s.start(); const y = (await c.startRendering()).getChannelData(0).slice(m - f);
+  const g = rms(x, e - 2400, e) / (rms(y, 0, 2400) || 1) * .9; for (let i = 0; i < y.length; i++) y[i] *= g * (i < f ? Math.sin(Math.PI / 2 * i / f) : 1); return y;
+}
+async function join(P, S, E) { P = P.map(clear); // S, E: first and last sample of each verse → where each one sits, and the pieces to add
+  const at = [], add = []; let n = Math.round(PRE * RATE); const G = P.map((x, i) => edges(x, S[i], E[i]));
+  for (let i = 0; i < P.length; i++) {
+    const x = P[i], s = S[i], e = E[i]; at.push(n); const y = x.slice(s, e), up = Math.min(y.length, 480); for (let k = 0; k < up; k++) y[k] *= k / up; const o = n; n += e - s;
+    if (G[i].end > .06) { const f = Math.round(FOOT * RATE); for (let k = 0; k < f; k++) y[y.length - f + k] *= Math.cos(Math.PI / 2 * k / f); add.push([y, o], [await ring(x, e), n - f]); }
+    else { const f = Math.max(240, Math.min(9600, Math.round(G[i].after * RATE * .8))); for (let k = 0; k < f && k < y.length; k++) y[y.length - 1 - k] *= k / f; add.push([y, o]); }
+    if (i + 1 < P.length) n += Math.round(Math.max(0, REST - G[i].after - G[i + 1].before) * RATE);
+  } return { at, add, n };
+}
 // sound track + verse screens for c:a-b
 export async function recite(rec, c, a, b, tick = () => { }) {
   turn++; const [T, ...P] = await Promise.all([rec.t ? loadTiming(rec.id) : null, ...Array.from({ length: b - a + 1 }, (_, i) => ayahAudio(rec, c, a + i).then(x => (tick(), x)))]);
   const TM = []; for (let i = 0; i < P.length; i++) TM.push(rec.t ? wordTimes(T, c, a + i, P[i].length / RATE) : await listen(rec, c, a + i, P[i]));
-  let n = Math.round(PRE * RATE), segs = []; const at = [];
-  P.forEach((x, i) => {
-    const tm = TM[i]; let s0 = 0; if (!i) s0 = Math.max(0, Math.floor((tm.t[0] - .12) * RATE));
-    const base = (n - s0) / RATE; at.push([x, s0, n]); for (const k of cards(c, a + i, tm)) segs.push({ ...k, t: base + k.t }); n += x.length - s0;
-    if (i === P.length - 1) { const e = Math.min(x.length, Math.ceil((tm.end + .7) * RATE)); n -= x.length - e; at[i].push(e); }
-  });
-  const dur = Math.ceil((n / RATE + POST) * FPS) / FPS, pcm = new Float32Array(Math.round(dur * RATE)); for (const [x, s, o, e] of at) pcm.set(x.subarray(s, e ?? x.length), o);
+  const S = P.map(() => 0), E = P.map(x => x.length), segs = [], z = P.length - 1; S[0] = Math.max(0, Math.floor((TM[0].t[0] - .12) * RATE)); E[z] = Math.min(P[z].length, Math.ceil((TM[z].end + .7) * RATE));
+  const { at, add, n } = await join(P, S, E); P.forEach((x, i) => { const base = (at[i] - S[i]) / RATE; for (const k of cards(c, a + i, TM[i])) segs.push({ ...k, t: base + k.t }); });
+  const dur = Math.ceil((n / RATE + POST) * FPS) / FPS, pcm = new Float32Array(Math.round(dur * RATE)); for (const [y, o] of add) for (let i = 0, m = Math.min(y.length, pcm.length - o); i < m; i++) pcm[o + i] += y[i];
   // level only: one gain for the whole recitation, never squeezed
   let peak = 0, q = []; for (let i = 0; i + 4800 <= pcm.length; i += 4800) { let e = 0; for (let j = i; j < i + 4800; j++) { const y = pcm[j]; e += y * y; if (Math.abs(y) > peak) peak = Math.abs(y); } q.push(e / 4800); }
   const m = q.filter(x => x > 1e-5), lev = Math.sqrt(m.filter(x => x > (m.reduce((s, y) => s + y, 0) / m.length) * .1).reduce((s, y, _, A) => s + y / A.length, 0)), g = Math.min(.135 / (lev || 1), .93 / (peak || 1));
-  const fade = Math.round(.5 * RATE), end = n; for (let i = 0; i < pcm.length; i++) pcm[i] *= g * (i > end - fade ? Math.max(0, (end - i) / fade) : 1);
+  const fade = Math.round(.4 * RATE), end = pcm.length; for (let i = 0; i < pcm.length; i++) pcm[i] *= g * Math.min(1, (end - i) / fade);
   segs.forEach((s, i) => { s.t0 = i ? s.t - .12 : 0; s.t1 = i + 1 < segs.length ? segs[i + 1].t - .12 : dur - .75; });
   return { rec, c, a, b, segs, pcm, dur };
 }
