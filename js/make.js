@@ -1,29 +1,52 @@
 // Puts recitation, verses and picture together; the same drawing code serves the preview and the saved video.
 import * as M from '../lib/mediabunny.min.mjs';
-import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js';
-import { voice, wordsLike } from './align.js';
-import { verseLayer, titleLayer } from './text.js';
-import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js';
+import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=15';
+import { voice, wordsLike } from './align.js?v=15';
+import { verseLayer, titleLayer } from './text.js?v=15';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=15';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
 const local = globalThis.DEMO || null, packs = {};
-const cache = new Map();
+// loading: few requests at a time, newest choice first, and a choice the visitor has left is dropped
+const files = new Map(), sound = new Map(), going = new Map(), line = []; let turn = 0, open = 0;
+const nap = ms => new Promise(r => setTimeout(r, ms)), weigh = m => { let n = 0; for (const x of m.values()) n += x.byteLength; return n; };
+const hold = (m, k, x, max) => { m.delete(k); m.set(k, x); for (const o of m.keys()) { if (weigh(m) <= max || o === k) break; m.delete(o); } };
+const next = () => { while (open < 6 && line.length) { const f = line.shift(); open++; f().finally(() => { open--; next(); }); } };
+async function awake() { // a phone stops downloads behind the photo picker or another app: wait for the visitor to return
+  for (let i = 0; i < 240 && globalThis.document?.hidden; i++) await nap(250); for (let i = 0; i < 40 && globalThis.navigator?.onLine === false; i++) await nap(250);
+}
+async function download(url) { // gives up only when nothing arrives for 15 seconds, however slow the line is
+  const c = new AbortController(); let k; const live = () => { clearTimeout(k); k = setTimeout(() => c.abort(), 15000); }; live();
+  try {
+    const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Object.assign(new Error('http ' + r.status), { status: r.status }); if (!r.body?.getReader) return await r.arrayBuffer();
+    const d = r.body.getReader(), L = []; let n = 0; for (; ;) { const { done, value } = await d.read(); if (done) break; live(); L.push(value); n += value.length; }
+    if (!n) throw new Error('empty'); const o = new Uint8Array(n); n = 0; for (const x of L) { o.set(x, n); n += x.length; } return o.buffer;
+  } finally { clearTimeout(k); }
+}
 // same recordings on a second open host, used only when the first one fails
 const SPARE = { afasy: 'Alafasy/mp3', shuraim: 'Shuraym/mp3', sudais: 'Sudais/mp3', basit: 'AbdulBaset/Murattal/mp3', basitm: 'AbdulBaset/Mujawwad/mp3', minshawi: 'Minshawi/Murattal/mp3', minshawim: 'Minshawi/Mujawwad/mp3', shatri: 'Shatri/mp3', rifai: 'Rifai/mp3' };
 
-export async function ayahAudio(rec, c, v) {
-  const key = rec.id + z3(c) + z3(v); if (cache.has(key)) return cache.get(key);
-  const f = `${z3(c)}${z3(v)}`, urls = [`https://everyayah.com/data/${rec.dir}/${f}.mp3`, SPARE[rec.id] ? `https://verses.quran.com/${SPARE[rec.id]}/${f}.mp3` : `https://www.everyayah.com/data/${rec.dir}/${f}.mp3`];
-  const pull = async k => { if (local) { if (!local[`${rec.id}/${f}`]) throw new Error('not in demo'); const [o, n] = local[`${rec.id}/${f}`]; packs[rec.id] ||= fetch(new URL(`audio/${rec.id}.mp3`, root)).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); try { return (await packs[rec.id]).slice(o, o + n); } catch (e) { delete packs[rec.id]; throw e; } } const r = await fetch(urls[k % urls.length]); if (r.status === 404 && !(k % 2)) throw Object.assign(new Error('404'), { gone: 1 }); if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); };
-  const p = (async () => {
-    let err; for (let k = 0; k < 4; k++) try {
-      const b = await pull(k); const A = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext;
-      const a = await new A(1, RATE, RATE).decodeAudioData(b); const L = a.getChannelData(0); if (a.numberOfChannels > 1) { const R = a.getChannelData(1); for (let i = 0; i < L.length; i++) L[i] = (L[i] + R[i]) / 2; }
-      return L;
-    } catch (e) { err = e; if (e.gone) throw new Error(`تسجيل هذه الآية غير متوفر بصوت ${rec.name}. اختر قارئًا آخر.`); await new Promise(r => setTimeout(r, 500 * (k + 1))); }
-    throw new Error('تعذّر تحميل التلاوة. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.', { cause: err });
-  })(); cache.set(key, p); p.catch(() => cache.delete(key)); return p;
+async function decode(b) {
+  const A = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext, a = await new A(1, RATE, RATE).decodeAudioData(b.slice(0));
+  const L = a.getChannelData(0); if (a.numberOfChannels > 1) { const R = a.getChannelData(1); for (let i = 0; i < L.length; i++) L[i] = (L[i] + R[i]) / 2; } return L;
+}
+export function ayahAudio(rec, c, v) {
+  const f = `${z3(c)}${z3(v)}`, key = rec.dir + f; if (sound.has(key)) { const x = sound.get(key); hold(sound, key, x, 6e7); return Promise.resolve(x); }
+  const was = going.get(key); if (was) { was.turn = turn; return was.p; }
+  const urls = [`https://everyayah.com/data/${rec.dir}/${f}.mp3`, SPARE[rec.id] ? `https://verses.quran.com/${SPARE[rec.id]}/${f}.mp3` : `https://www.everyayah.com/data/${rec.dir}/${f}.mp3`];
+  const pull = async k => { if (local) { if (!local[`${rec.id}/${f}`]) throw new Error('not in demo'); const [o, n] = local[`${rec.id}/${f}`]; packs[rec.id] ||= fetch(new URL(`audio/${rec.id}.mp3`, root)).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); try { return (await packs[rec.id]).slice(o, o + n); } catch (e) { delete packs[rec.id]; throw e; } } return download(urls[k % 2]); };
+  const me = { turn }, left = () => { if (me.turn !== turn) throw new Error('left'); };
+  const work = async () => {
+    let err; for (let k = 0; k < 7; k++) {
+      left(); await awake(); left();
+      try { const b = files.get(key) || await pull(k); try { const x = await decode(b); hold(files, key, b, 2.4e7); hold(sound, key, x, 6e7); return x; } catch (e) { files.delete(key); throw Object.assign(new Error('decode'), { cause: e, status: 'ص' }); } }
+      catch (e) { if (e.status === 404 && !(k % 2)) throw Object.assign(new Error(`تسجيل هذه الآية غير متوفر بصوت ${rec.name}. اختر قارئًا آخر.`), { pick: 1 }); err = e; }
+      if (k < 6) await nap([300, 700, 1500, 2500, 4000, 5000][k]);
+    }
+    throw Object.assign(new Error('تعذّر تحميل التلاوة. تأكد من الاتصال بالإنترنت، ثم اضغط «حاول مرة أخرى».'), { cause: err });
+  };
+  me.p = new Promise((yes, no) => line.push(() => work().then(yes, no).finally(() => going.delete(key)))); going.set(key, me); next(); return me.p;
 }
 
 const LIGHT = { afasy: 'Alafasy_64kbps', shatri: 'Abu_Bakr_Ash-Shaatree_64kbps', husary: 'Husary_64kbps', rifai: 'Hani_Rifai_64kbps' };
@@ -32,12 +55,12 @@ async function listen(rec, c, v, x) { // word times for a reciter who has no tim
   const dur = x.length / RATE, plain = wordTimes(null, c, v, dur); if (size(c, v) < 40) { const B = voice(x), k = (B.b - B.a) / 40 / (plain.end - plain.t[0]), s = B.a / 40; return { t: plain.t.map(t => s + (t - plain.t[0]) * k), end: B.b / 40 + .02, sure: plain.t.map(() => false) }; }
   const cl = await cleanRefs(), m = cl.m[c - 1][v - 1], ids = [...cl.ids.filter((_, k) => m >> k & 1), ...cl.ids.filter((_, k) => !(m >> k & 1))].filter(id => id !== rec.id && (!local || local[`${id}/${z3(c)}${z3(v)}`])).slice(0, 3);
   const refs = (await Promise.all(ids.map(async id => { const key = id + c + ':' + v; if (known.has(key)) return known.get(key); try { const T = await loadTiming(id); if (!T[c - 1][v - 1]) return null; const r = state.lib.reciters.find(q => q.id === id), y = await ayahAudio(LIGHT[id] ? { id, dir: LIGHT[id], name: r.name } : r, c, v), o = { v: voice(y), t: wordTimes(T, c, v, y.length / RATE).t }; known.set(key, o); return o; } catch { return null; } }))).filter(Boolean);
-  if (!refs.length) throw new Error('تعذّر تجهيز توقيت الآيات. تأكد من الاتصال بالإنترنت وحاول مرة أخرى.');
+  if (!refs.length) throw new Error('تعذّر تجهيز توقيت الآيات. تأكد من الاتصال بالإنترنت، ثم اضغط «حاول مرة أخرى».');
   return wordsLike(refs, voice(x));
 }
 // sound track + verse screens for c:a-b
 export async function recite(rec, c, a, b, tick = () => { }) {
-  const [T, ...P] = await Promise.all([rec.t ? loadTiming(rec.id) : null, ...Array.from({ length: b - a + 1 }, (_, i) => ayahAudio(rec, c, a + i).then(x => (tick(), x)))]);
+  turn++; const [T, ...P] = await Promise.all([rec.t ? loadTiming(rec.id) : null, ...Array.from({ length: b - a + 1 }, (_, i) => ayahAudio(rec, c, a + i).then(x => (tick(), x)))]);
   const TM = []; for (let i = 0; i < P.length; i++) TM.push(rec.t ? wordTimes(T, c, a + i, P[i].length / RATE) : await listen(rec, c, a + i, P[i]));
   let n = Math.round(PRE * RATE), segs = []; const at = [];
   P.forEach((x, i) => {
@@ -58,11 +81,18 @@ export async function recite(rec, c, a, b, tick = () => { }) {
 const ease = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 export class Ready { constructor(s) { this.s = s; this.seed = Math.random() * 40; this.flip = !s.fix && Math.random() < .5; } async init() { this.img ||= await readyScene(this.s); if (this.s.kind === 6) this.m ||= mask(this.s.m); if (this.s.kind === 3) this.m ||= fogmap(this.img); this.look = { cy: this.s.cy || 800, shade: this.s.st }; }
   at(t, dur) { return { a: this.img, kind: this.s.kind, mv: this.s.mv, m: this.m, t, seed: this.seed, flip: this.flip, za: [540, 1000, 1 + .055 * t / dur, 0] }; } }
+// each picture is opened once, one at a time, and only its fitted copy is kept: full-size phone pictures are heavy
+const shots = new WeakMap(); let row = Promise.resolve();
+export function photo(f) {
+  if (!shots.has(f)) {
+    const p = row.then(async () => { const u = URL.createObjectURL(f), i = new Image(); try { i.src = u; await i.decode(); const w = i.naturalWidth, h = i.naturalHeight; return { c: fit(i, w, h), wide: w / h > .86 }; } catch { throw Object.assign(new Error('تعذّر فتح الصورة: ' + f.name), { pick: 1 }); } finally { i.src = ''; URL.revokeObjectURL(u); } });
+    shots.set(f, p); row = p.catch(() => { shots.delete(f); });
+  } return shots.get(f);
+}
 export class Photos {
   constructor(files) { this.files = files; }
   async init() {
-    if (this.im) return; this.im = [];
-    for (const f of this.files) { const u = URL.createObjectURL(f); try { const i = new Image(); i.src = u; await i.decode(); const w = i.naturalWidth, h = i.naturalHeight; this.im.push({ c: fit(i, w, h), wide: w / h > .86 }); } catch { throw new Error('تعذّر فتح الصورة: ' + f.name); } finally { URL.revokeObjectURL(u); } }
+    if (this.im) return; const L = []; for (const f of this.files) L.push(await photo(f)); this.im = L;
     const m = this.im.map(x => measure(x.c, x.wide)), any = this.im.some(x => x.wide), all = this.im.every(x => x.wide);
     this.look = { cy: any ? 560 : (m.length === 1 ? m[0].cy : 820), shade: Math.max(...m.map(x => x.shade)) + (any && !all ? .15 : 0) };
   }
@@ -76,8 +106,8 @@ export class Clip { // the visitor's own video, its sound is dropped
   constructor(file) { this.file = file; }
   async init() {
     if (this.v) return; const v = this.v = document.createElement('video'); v.muted = true; v.playsInline = true; v.loop = true; v.preload = 'auto'; v.src = URL.createObjectURL(this.file);
-    await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(new Error('تعذّر فتح الفيديو، جرّب مقطعًا آخر')); setTimeout(() => j(new Error('لم يُفتح الفيديو، جرّب مقطعًا آخر')), 20000); v.load(); });
-    this.wide = v.videoWidth / v.videoHeight > .86; this.len = v.duration; if (!(this.len > 1)) throw new Error('الفيديو قصير جدًا'); this.cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; });
+    await new Promise((r, j) => { v.onloadeddata = r; v.onerror = () => j(Object.assign(new Error('تعذّر فتح الفيديو، جرّب مقطعًا آخر'), { pick: 1 })); setTimeout(() => j(new Error('لم يُفتح الفيديو، جرّب مقطعًا آخر')), 20000); v.load(); });
+    this.wide = v.videoWidth / v.videoHeight > .86; this.len = v.duration; if (!(this.len > 1)) throw Object.assign(new Error('الفيديو قصير جدًا'), { pick: 1 }); this.cv = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; });
     const L = []; for (const k of [.1, .5, .85]) { await this.seek(this.len * k); L.push(measure(fit(v, v.videoWidth, v.videoHeight, this.cv[0]), this.wide)); } this.look = { cy: this.wide ? 560 : L[1].cy, shade: Math.max(...L.map(x => x.shade)) }; await this.seek(0);
   }
   seek(t) { const v = this.v; return new Promise(r => { const f = () => { clearTimeout(k); v.onseeked = null; r(); }, k = setTimeout(f, 2500); v.onseeked = f; v.currentTime = Math.min(t, this.len - .04); }); }

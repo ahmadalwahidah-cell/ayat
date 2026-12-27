@@ -1,7 +1,7 @@
 // Quran text, topics, reciters and word timings. The verse text is only ever read from data/quran.json.
 export const state = { Q: null, names: null, lib: null, timing: {} };
 const root = new URL('../', import.meta.url);
-const getJSON = async p => { const r = await fetch(new URL(p, root)); if (!r.ok) throw new Error('data ' + p); return r.json(); };
+const getJSON = async p => { for (let k = 0; ; k++) try { const r = await fetch(new URL(p, root)); if (!r.ok) throw new Error('data ' + p); return await r.json(); } catch (e) { if (k > 2) throw e; await new Promise(r => setTimeout(r, 600 * (k + 1))); } };
 
 export async function loadQuran() {
   state.timing = {}; const [q, lib] = await Promise.all([getJSON('data/quran.json'), getJSON('data/lib.json')]);

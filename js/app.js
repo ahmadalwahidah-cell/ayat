@@ -1,7 +1,7 @@
-import { state, loadQuran, search, ayah, count, name, num } from './quran.js';
-import { loadFonts } from './text.js';
-import { SCENES, LIKE, GROUPS } from './scene.js';
-import { recite, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js';
+import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=15';
+import { loadFonts } from './text.js?v=15';
+import { SCENES, LIKE, GROUPS } from './scene.js?v=15';
+import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js?v=15';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
 const S = { c: 0, a: 0, b: 0, rec: 'shuraim', bg: 'scene', scene: 'stream', files: [], video: null, how: 'topic', topic: '' };
 const demo = globalThis.DEMO && new Set(Object.keys(globalThis.DEMO).map(k => k.split('/')[1])), has = (c, a, b) => { if (!demo) return true; for (let v = a; v <= b; v++) if (!demo.has(String(c).padStart(3, '0') + String(v).padStart(3, '0'))) return false; return true; };
@@ -30,7 +30,7 @@ function showHow() { press($('how'), b => b.dataset.v === S.how); for (const k o
 let group = '', wide = false;
 function showBg() { press($('bgk'), b => b.dataset.v === S.bg); $('scenes').hidden = S.bg !== 'scene'; $('photos').hidden = S.bg !== 'photo'; $('video').hidden = S.bg !== 'video'; press($('scenes'), b => b.dataset.v === S.scene); $('groups').hidden = S.bg !== 'scene'; press($('groups'), b => b.dataset.v === group); [...$('scenes').children].forEach((b, i) => { b.hidden = b.id === 'alls' ? !!group || wide : group ? b.dataset.c !== group : !wide && i >= 11 && b.dataset.v !== S.scene; }); }
 let every = false; const showRec = () => { const L = [...$('rec').children].filter(b => b.dataset.v), top = state.lib.top; L.forEach((b, i) => { b.setAttribute('aria-pressed', b.dataset.v === S.rec); b.hidden = !every && i >= top && b.dataset.v !== S.rec; }); $('allr').hidden = L.length <= top; $('allr').textContent = every ? 'أقل' : `كل القراء (${num(L.length)})`; };
-function mine() { $('mine').replaceChildren(...S.files.map((f, i) => { const d = el('div'), u = URL.createObjectURL(f); d.style.backgroundImage = `url(${u})`; const x = el('button', { textContent: '×', onclick: () => { S.files.splice(i, 1); pics = null; mine(); change(); } }); x.setAttribute('aria-label', 'حذف الصورة'); d.append(x); return d; })); }
+function mine() { $('mine').replaceChildren(...S.files.map((f, i) => { const d = el('div'); photo(f).then(p => { const t = el('canvas', { width: 180, height: 320 }); t.getContext('2d').drawImage(p.c, 0, 0, 180, 320); d.style.backgroundImage = `url(${t.toDataURL('image/jpeg', .8)})`; }).catch(() => { }); const x = el('button', { textContent: '×', onclick: () => { S.files.splice(i, 1); pics = null; mine(); change(); } }); x.setAttribute('aria-label', 'حذف الصورة'); d.append(x); return d; })); }
 
 // ---- preview ----
 function halt() { cancelAnimationFrame(raf); if (src) { src = null; snd.pause(); } mv?.bg.v?.pause(); $('frame').classList.remove('playing'); $('ic').setAttribute('d', 'M7 4l14 8-14 8z'); $('play').setAttribute('aria-label', 'تشغيل المعاينة'); }
@@ -38,7 +38,8 @@ function halt() { cancelAnimationFrame(raf); if (src) { src = null; snd.pause();
 function wav(x) { const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 48000, true); v.setUint32(28, 96000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true); const d = new Int16Array(b, 44); for (let i = 0; i < x.length; i++) d[i] = Math.max(-1, Math.min(1, x[i])) * 32767; return new Blob([b], { type: 'audio/wav' }); }
 const cx = $('cv').getContext('2d', { alpha: false }); cx.setTransform(.5, 0, 0, .5, 0, 0); cx.imageSmoothingQuality = 'high';
 function still() { const s = mv.p.segs[0]; mv.live(cx, Math.min(s.t0 + .8, s.t1 - .3)); }
-let timer = 0; const change = () => { clearTimeout(timer); job++; halt(); mv = null; $('make').disabled = true; last = null; btn('يجري تجهيز المعاينة', 0); say(''); if (!S.c) { show('none'); wait(null); btn('اختر الآية أولًا'); $('what').textContent = ''; return; } show(S.bg === 'scene' || (S.bg === 'photo' ? S.files.length : S.video) ? 'live' : 'none'); $('none').textContent = S.bg === 'video' ? 'اختر الفيديو ليظهر مقطعك هنا' : 'اختر الصورة ليظهر مقطعك هنا'; $('what').textContent = refText(S.c, S.a, S.b); timer = setTimeout(build, 350); };
+let failed = false;
+let timer = 0; const change = () => { failed = false; clearTimeout(timer); job++; halt(); mv = null; $('make').disabled = true; last = null; btn('يجري تجهيز المعاينة', 0); say(''); if (!S.c) { show('none'); wait(null); btn('اختر الآية أولًا'); $('what').textContent = ''; return; } show(S.bg === 'scene' || (S.bg === 'photo' ? S.files.length : S.video) ? 'live' : 'none'); $('none').textContent = S.bg === 'video' ? 'اختر الفيديو ليظهر مقطعك هنا' : 'اختر الصورة ليظهر مقطعك هنا'; $('what').textContent = refText(S.c, S.a, S.b); timer = setTimeout(build, 350); };
 async function build() {
   const id = ++job; const live = () => id === job;
   if (S.bg === 'photo' && !S.files.length) { wait(null); btn('اختر صورة أولًا'); return say('اختر صورة من جهازك'); } if (S.bg === 'video' && !S.video) { wait(null); btn('اختر الفيديو أولًا'); return say('اختر مقطع فيديو من جهازك'); }
@@ -48,8 +49,9 @@ async function build() {
     if (p.dur > MAXLEN) { wait(null); btn('قلّل عدد الآيات'); return say(`المقطع طويل (${num(Math.round(p.dur))} ثانية). قلّل عدد الآيات، فالحد الأقصى دقيقتان ونصف.`, 1); }
     wait('يجري تجهيز الصورة', .9); const sc = SCENES.find(s => s.id === S.scene), bg = S.bg === 'scene' ? (sc.clip ? await (reels[sc.id] ||= new Reel(sc)).init().then(() => reels[sc.id]).catch(() => { delete reels[sc.id]; return new Ready(sc); }) : new Ready(sc)) : S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video));
     await (fonts ||= loadFonts()).catch(e => { fonts = null; throw e; }); const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('أنشئ المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ${p.dur < 10.5 ? 'ثوانٍ' : 'ثانية'}`;
-  } catch (e) { console.error(e); if (live()) { wait(null); btn('تعذّر التجهيز، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'حدث خطأ، حاول مرة أخرى.', 1); } }
+  } catch (e) { console.error(e); if (live()) { wait(null); failed = !e.pick; $('make').disabled = !failed; btn(failed ? 'حاول مرة أخرى' : 'تعذّر التجهيز، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'حدث خطأ، حاول مرة أخرى.', 1); } }
 }
+const again = () => { if (failed && !busy && !document.hidden) change(); }; addEventListener('online', again); document.addEventListener('visibilitychange', again);
 $('play').onclick = () => {
   if (busy || !mv) return; if (src) { halt(); return still(); }
   const p = mv.p, me = mv, go = src = {}; snd.currentTime = 0; snd.onended = () => { if (src === go) { halt(); still(); } };
@@ -68,6 +70,7 @@ async function give(blob) {
   blobURL ||= URL.createObjectURL(blob); const a = el('a', { href: blobURL, download: fname() }); document.body.append(a); a.click(); a.remove();
 }
 $('make').onclick = async () => {
+  if (failed) return change();
   if (last) { try { await give(last); say('تمّ. راجع الآيات قبل النشر.'); } catch { say('تعذّر الحفظ، اضغط مرة أخرى.', 1); } return; } if (busy || !mv) return;
   halt(); show('live'); busy = true; let quit = false; $('stop').hidden = false; $('luck').hidden = true; btn('جارٍ إنشاء المقطع', 0); $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('stop').onclick = () => { quit = true; }; $('make').disabled = $('luck').disabled = true; document.querySelector('main').inert = true; say('أبقِ الصفحة مفتوحة حتى يكتمل المقطع.'); let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch { }
   try { const me = mv, a = performance.now(), b = await save(me, u => { const q = num(Math.round(u * 100)); wait(`جارٍ إنشاء المقطع ${q}٪`, u); btn(`جارٍ إنشاء المقطع ${q}٪`, u); }, () => quit); globalThis.TOOK = performance.now() - a; if (b) { last = b; btn('احفظ الفيديو'); say(''); show('done'); if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); $('done').src = blobURL; $('done').play().catch(() => { }); } else { btn('أنشئ المقطع'); say('أُوقف الإنشاء.'); } }
