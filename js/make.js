@@ -3,7 +3,7 @@ import * as M from '../lib/mediabunny.min.mjs';
 import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js';
 import { voice, wordsLike } from './align.js';
 import { verseLayer, titleLayer } from './text.js';
-import { W, H, Renderer, SCENES, fit, measure, mask, readyScene } from './scene.js';
+import { W, H, Renderer, SCENES, fit, measure, mask, veil, backing, readyScene } from './scene.js';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
@@ -103,17 +103,22 @@ export class Movie {
   constructor(p, bg) { this.p = p; this.bg = bg; }
   async init() {
     await this.bg.init(); this.bg.plan?.(this.p); const L = this.look = { ...this.bg.look }; R ||= new Renderer(); this.rev = document.createElement('canvas'); this.rev.width = W; this.rev.height = H;
-    this.title = titleLayer(name(this.p.c), this.p.rec.name, L.shade); this.lay = this.p.segs.map(s => verseLayer(s.words, L.cy, L.shade)); L.cy = this.lay.reduce((s, l) => s + (l.top + l.bottom) / 2, 0) / this.lay.length; return this;
+    this.title = titleLayer(name(this.p.c), this.p.rec.name, L.shade); this.lay = this.p.segs.map(s => verseLayer(s.words, L.cy, L.shade)); L.cy = this.lay.reduce((s, l) => s + (l.top + l.bottom) / 2, 0) / this.lay.length; this.dark = Math.min(.66, Math.max(.22, .2 + (L.shade - 1) * .8)); this.veils = this.lay.map(veil); this.tv = veil(this.title); return this;
   }
   paint(x, t, b) {
     const { p, look } = this, D = p.dur; x.globalAlpha = 1; x.drawImage(R.draw({ ...b, cy: look.cy, shade: look.shade }), 0, 0, W, H);
     // the very first frame is already complete: phones use it as the cover
-    const al = Math.min(1, Math.max(0, (D - .5 - t) / .5)); if (al > 0) { x.globalAlpha = al; x.drawImage(this.title.c, 0, 0); }
-    p.segs.forEach((s, i) => {
-      if (t < s.t0 || t >= s.t1) return; const L = this.lay[i], u = (t - s.t0) / .62; x.globalAlpha = Math.min(1, (s.t1 - t) / .24);
-      if (u >= 1 || !i) return x.drawImage(L.c, 0, 0);
-      const r = this.rev.getContext('2d'); r.globalCompositeOperation = 'copy'; r.drawImage(L.c, 0, 0); r.globalCompositeOperation = 'destination-in'; const w = L.x1 - L.x0 + 440, e = L.x1 + 40 - u * w, g = r.createLinearGradient(e, 0, e + 360, 0); for (let k = 0; k <= 6; k++) g.addColorStop(k / 6, `rgba(0,0,0,${ease(k / 6)})`); r.fillStyle = g; r.fillRect(0, 0, W, H); x.drawImage(this.rev, 0, 0);
-    });
+    const al = Math.min(1, Math.max(0, (D - .5 - t) / .5)), now = p.segs.findIndex(s => t >= s.t0 && t < s.t1), u = now > 0 ? Math.min(1, (t - p.segs[now].t0) / .6) : 1, out = now === p.segs.length - 1 ? Math.min(1, (p.segs[now].t1 - t) / .24) : 1, v = ease(u);
+    const parts = [[this.tv, al * .8]]; if (now >= 0) { parts.push([this.veils[now], v * out]); if (v < 1) parts.push([this.veils[now - 1], 1 - v]); } const B = i => this.lay[Math.max(0, i)].bottom, low = now < 0 ? B(this.lay.length - 1) : v < 1 ? B(now - 1) + (B(now) - B(now - 1)) * v : B(now); backing(x, x.canvas, parts, this.dark, low, al);
+    if (al > 0) { x.globalAlpha = al; x.drawImage(this.title.c, 0, 0); }
+    if (now < 0) return this.end(x, t); const L = this.lay[now]; x.globalAlpha = out; if (u >= 1) { x.drawImage(L.c, 0, 0); return this.end(x, t); }
+    // the new screen replaces the old one from right to left, so there is always a verse to read
+    const O = this.lay[now - 1], x0 = Math.min(L.x0, O.x0), x1 = Math.max(L.x1, O.x1), e = x1 + 60 - u * (x1 - x0 + 420), r = this.rev.getContext('2d');
+    for (const [l, on] of [[O, 0], [L, 1]]) { r.globalCompositeOperation = 'copy'; r.drawImage(l.c, 0, 0); r.globalCompositeOperation = 'destination-in'; const g = r.createLinearGradient(e, 0, e + 300, 0); for (let k = 0; k <= 8; k++) g.addColorStop(k / 8, `rgba(0,0,0,${on ? ease(k / 4 - 1) : 1 - ease(k / 4)})`); r.fillStyle = g; r.fillRect(0, 0, W, H); x.drawImage(this.rev, 0, 0); }
+    this.end(x, t);
+  }
+  end(x, t) {
+    const D = this.p.dur;
     const f = Math.min(1, Math.max(0, (D - t) / .6)); if (f < 1) { x.globalAlpha = 1 - f; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); } x.globalAlpha = 1;
   }
   live(x, t) { this.paint(x, t, this.bg.live ? this.bg.live(t) : this.bg.at(t, this.p.dur)); }

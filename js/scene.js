@@ -82,7 +82,7 @@ void main(){
   if(K==5){c+=vec3(1.,.93,.74)*gl*exp(-pow((x-560.)/330.,2.))*band(y,1080.,1360.,60.)*.22;
    for(int i=0;i<2;i++){float I=float(i);vec2 cs=vec2(I<.5?15.:37.,I<.5?330.:620.);vec2 u=q+vec2(q.y*.07,0.);float col=floor(u.x/cs.x);float yy=u.y-T*(I<.5?1500.:2100.)-h(vec2(col,I+s))*cs.y*7.;float ro=floor(yy/cs.y);float e=h(vec2(col,ro+I*50.));vec2 f=vec2(fract(u.x/cs.x)-.2-.6*e,fract(yy/cs.y));float ln=(I<.5?.13:.15)*(.6+.6*e);float a=smoothstep((I<.5?.07:.045),0.,abs(f.x))*smoothstep(0.,ln*.5,f.y)*smoothstep(ln,ln*.6,f.y)*step(.35,e);c+=vec3(.9,.95,1.)*a*(.10+.16*e);}}
  }
- float Y=v.y*1920.;float k=(shade-1.)*.38+.30;float g=max(exp(-pow(abs(Y-cy)/300.,3.))*k,exp(-pow(abs(Y-364.)/170.,3.))*k*.8);if(K==6)g=smoothstep(20.,420.,Y)*(1.-smoothstep(cy+130.,cy+640.,Y))*k;c*=1.-min(g,.62);
+ float Y=v.y*1920.;float k=(shade-1.)*.38+.30;float g=max(exp(-pow(abs(Y-cy)/300.,3.))*k,exp(-pow(abs(Y-364.)/170.,3.))*k*.8);if(K==6)g=smoothstep(20.,420.,Y)*(1.-smoothstep(cy+130.,cy+640.,Y))*k;c*=1.-min(g,.62)*(K==6||K==0?0.:.25);
  gl_FragColor=vec4(clamp(c,0.,1.),1.);}`;
 
 export class Renderer {
@@ -127,5 +127,23 @@ export async function loadImg(src) { const i = new Image(); i.src = src; await i
 export function mask(m = {}) { // red = water that ripples, green = water that falls
   const c = canvas(108, 192), x = c.getContext('2d'), k = 108 / 1449; const fill = (list, col) => { x.fillStyle = col; for (const p of list || []) { x.beginPath(); for (let i = 0; i < p.length; i += 2) x.lineTo(p[i] * k, p[i + 1] * k); x.fill(); } };
   fill([[0, 0, 1449, 0, 1449, 2577, 0, 2577]], m.w || m.f ? '#000' : '#f00'); fill(m.w, '#f00'); fill(m.n, '#000'); fill(m.f, '#0f0'); return c;
+}
+// a soft, feathered shape around a block of text
+const VW = 108, VH = 192;
+export function veil(l) {
+  const c = canvas(VW, VH), x = c.getContext('2d'), d = x.createImageData(VW, VH), cx = (l.x0 + l.x1) / 2, cy = (l.top + l.bottom) / 2, A = (l.x1 - l.x0) / 2 + 210, B = (l.bottom - l.top) / 2 + 190;
+  for (let j = 0; j < VH; j++) for (let i = 0; i < VW; i++) { const r = (Math.abs((i * 10 + 5 - cx) / A) ** 2.3 + Math.abs((j * 10 + 5 - cy) / B) ** 2.3) ** (1 / 2.3), u = Math.min(1, Math.max(0, (1 - r) / .72)); d.data[(j * VW + i) * 4 + 3] = 255 * u * u * u * (u * (u * 6 - 15) + 10); }
+  x.putImageData(d, 0, 0); return c;
+}
+let V = null;
+export function backing(x, src, parts, dark, low, al) { // the sky falls gently into shade as far as the verse reaches, and the picture blurs behind the text
+  if (al > 0) { const g = x.createLinearGradient(0, 0, 0, H), k = v => { const n = Math.round(255 * (1 - dark * al * v)); return `rgb(${n},${n},${n})`; }, end = Math.min(1500, low + 60); g.addColorStop(0, k(.5)); g.addColorStop(.07, k(.62)); g.addColorStop(.16, k(.95)); g.addColorStop(end / H, k(1)); for (let i = 1; i <= 8; i++) { const u = i / 8; g.addColorStop((end + 400 * u) / H, k(1 - u * u * (3 - 2 * u))); } x.globalCompositeOperation = 'multiply'; x.fillStyle = g; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over'; }
+  V ||= [canvas(270, 480), canvas(54, 96), canvas(54, 96), canvas(216, 384), canvas(VW, VH)].map(c => { const q = c.getContext('2d'); q.imageSmoothingQuality = 'high'; return q; });
+  const [a, b, e, q, m] = V; a.globalCompositeOperation = b.globalCompositeOperation = 'copy'; a.drawImage(src, 0, 0, 270, 480); // already shaded
+  b.drawImage(a.canvas, 0, 0, 54, 96);
+  let k = 0; for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1.4, 1.4], [-1.4, 1.4], [1.4, -1.4], [-1.4, -1.4], [2.4, 0], [-2.4, 0], [0, 2.4], [0, -2.4]]) { e.globalAlpha = 1 / ++k; e.drawImage(b.canvas, dx, dy); }
+  m.globalCompositeOperation = 'copy'; m.globalAlpha = 0; m.fillRect(0, 0, VW, VH); m.globalCompositeOperation = 'lighter'; for (const [v, w] of parts) if (w > 0) { m.globalAlpha = Math.min(1, w); m.drawImage(v, 0, 0); }
+  q.globalCompositeOperation = 'copy'; q.globalAlpha = 1; q.drawImage(e.canvas, 0, 0, 216, 384); q.globalCompositeOperation = 'multiply'; const n = Math.round(255 * .74); q.fillStyle = `rgb(${n},${n},${n})`; q.fillRect(0, 0, 216, 384); q.globalCompositeOperation = 'destination-in'; q.drawImage(m.canvas, 0, 0, 216, 384);
+  x.drawImage(q.canvas, 0, 0, W, H);
 }
 export async function readyScene(s) { const i = await loadImg(new URL(`photos/${s.id}.jpg`, root).href); return fit(i, i.naturalWidth, i.naturalHeight); }

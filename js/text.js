@@ -21,12 +21,12 @@ function shape(k, text) { // the verse number is set left to right inside its ro
   const r = { g: [...n.g, ...w.g.map(([i, x, y]) => [i, x + n.x + sp, y])], w: (n.x + sp + w.x) / f.upem }; f.run.set(text, r); return r;
 }
 export const width = (k, text, size) => shape(k, text).w * size;
-function draw(ctx, k, text, size, xc, y) {
+function draw(ctx, k, text, size, xc, y, bold = 0) {
   const f = F[k], r = shape(k, text), s = size / f.upem;
-  ctx.save(); ctx.translate(xc - r.w * size / 2, y); ctx.scale(s, -s);
+  ctx.save(); ctx.translate(xc - r.w * size / 2, y); ctx.scale(s, -s); ctx.lineWidth = bold / s; ctx.lineJoin = 'round';
   for (const [id, x, yo] of r.g) {
     let p = f.path.get(id); if (!p) f.path.set(id, p = new Path2D(f.font.glyphToPath(id)));
-    ctx.translate(x, yo); ctx.fill(p); ctx.translate(-x, -yo);
+    ctx.translate(x, yo); ctx.fill(p); if (bold) ctx.stroke(p); ctx.translate(-x, -yo);
   }
   ctx.restore();
 }
@@ -51,15 +51,15 @@ function ink(lines) {
 export const TOP = 506, BOTTOM = 1390; // verses stay between the title and the phone apps' buttons
 function layer(lines, strong) {
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
-  const paint = () => lines.forEach(l => draw(x, l.f, l.t, l.s, 540, l.y));
+  const paint = () => lines.forEach(l => draw(x, l.f, l.t, l.s, 540, l.y, l.f === 'q' ? .9 + l.s * .009 : .7));
   x.fillStyle = x.shadowColor = `rgba(3,8,18,${Math.min(1, .62 * strong)})`;
   // soft shade first, letters after
   const s = document.createElement('canvas'); s.width = 270; s.height = 480; const q = s.getContext('2d'); q.scale(.25, .25); q.fillStyle = '#030812'; lines.forEach(l => draw(q, l.f, l.t, l.s, 540, l.y));
   const m = document.createElement('canvas'); m.width = 270; m.height = 480; const z = m.getContext('2d');
-  for (const [r, a] of [[5, 1], [2, .8]]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.hypot(dx, dy); if (d <= r) { z.globalAlpha = a * .085 * (1 - d / (r + 1)); z.drawImage(s, dx, dy); } }
+  for (const [r, a] of [[4, .7], [2, .9]]) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) { const d = Math.hypot(dx, dy); if (d <= r) { z.globalAlpha = a * .085 * (1 - d / (r + 1)); z.drawImage(s, dx, dy); } }
   x.globalAlpha = Math.min(1, .8 * strong); x.imageSmoothingQuality = 'high'; x.drawImage(m, 0, 0, 1080, 1920); x.globalAlpha = 1;
-  x.fillStyle = '#fffcf3'; paint();
-  const w = Math.max(...lines.map(l => width(l.f, l.t, l.s))); return { c, x0: 540 - w / 2, x1: 540 + w / 2 };
+  x.fillStyle = x.strokeStyle = '#fffcf3'; paint();
+  const w = Math.max(...lines.map(l => width(l.f, l.t, l.s))); return { c, x0: 540 - w / 2, x1: 540 + w / 2, top: 326, bottom: 454 };
 }
 export function verseLayer(tokens, cy, strong) {
   for (const [ln, big, small] of [[1, 94, 80], [2, 92, 72], [3, 82, 64], [4, 70, 56], [5, 60, 46]])
