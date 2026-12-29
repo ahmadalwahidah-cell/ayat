@@ -1,7 +1,7 @@
-import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=19';
-import { loadFonts } from './text.js?v=19';
-import { SCENES, LIKE, GROUPS } from './scene.js?v=19';
-import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js?v=19';
+import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=20';
+import { loadFonts } from './text.js?v=20';
+import { SCENES, LIKE, GROUPS } from './scene.js?v=20';
+import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js?v=20';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
 const UA = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(UA), droid = /Android/i.test(UA), inside = /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter/i.test(UA); // inside: opened within another app
 // anonymous totals, sent to this site itself: how many opened, made and saved. No name, picture or visitor id, and nothing waits for it.
@@ -9,10 +9,11 @@ const UA = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(UA), droid = /And
 const VISITS = globalThis.VISITS ?? 4, from = (r => /instagram/i.test(r) ? 'instagram' : /tiktok|musical_ly|bytedance/i.test(r) ? 'tiktok' : /FBAN|FBAV|facebook/i.test(r) ? 'facebook' : /snapchat/i.test(r) ? 'snapchat' : /whatsapp/i.test(r) ? 'whatsapp' : /twitter|\/\/t\.co\b|\/\/x\.com/i.test(r) ? 'x' : 'other')(UA + ' ' + document.referrer);
 const post = (e, q) => fetch('https://ayat-aw.pages.dev/api/c', { method: 'POST', body: JSON.stringify({ e, from, device: ios ? 'iphone' : droid ? 'android' : 'computer', ...q }), keepalive: true, credentials: 'omit' });
 const tally = (e, q = {}) => { try { if (!VISITS || !/^(ayat-aw\.pages\.dev|ahmadalwahidah-cell\.github\.io)$/.test(location.hostname) || /[?&](test|check)\b/.test(location.search)) return; post(e, q).catch(() => { }); } catch { } };
-if (/[?&]check\b/.test(location.search)) { // ?check: shows on the phone itself whether counting gets through
+const timed = {}; if (/[?&]check\b/.test(location.search)) { // ?check: shows on the phone itself whether counting gets through
   const box = el('p', { id: 'check' }); box.style.cssText = 'grid-column:1/-1;background:var(--ink);color:var(--bg);border-radius:18px;padding:18px;font-size:19px;line-height:1.8;white-space:pre-line'; document.querySelector('.wrap').prepend(box);
-  const show = t => { box.textContent = `فحص العدّاد\nالنتيجة: ${t}\nالعنوان: ${location.hostname === 'ayat-aw.pages.dev' ? 'الأساسي' : location.hostname}\nالنسخة: ١٩\nالجهاز: ${ios ? 'آيفون' : droid ? 'أندرويد' : 'كمبيوتر'}، ${from}`; };
-  show('جارٍ الفحص'); post('check', {}).then(r => show(r.status === 204 ? 'يعمل' : 'لا يعمل، الرمز ' + r.status), e => show('محجوب، ' + e.message));
+  const show = t => { box.textContent = `فحص العدّاد\nالنتيجة: ${t}\nالعنوان: ${location.hostname === 'ayat-aw.pages.dev' ? 'الأساسي' : location.hostname}\nالنسخة: ٢٠\nالجهاز: ${ios ? 'آيفون' : droid ? 'أندرويد' : 'كمبيوتر'}، ${from}`; };
+  let r0 = 'جارٍ الفحص'; const sec = x => (x / 1000).toLocaleString('ar-EG', { maximumFractionDigits: 1 }) + ' ثانية', all = t => { r0 = t || r0; show(r0); if (timed.made) box.textContent += `\nطول المقطع: ${sec(timed.dur * 1000)}\nزمن تجهيز المعاينة: ${sec(timed.ready)}\nزمن الإنشاء: ${sec(timed.made)}`; }; timed.show = () => all();
+  all(); post('check', {}).then(r => all(r.status === 204 ? 'يعمل' : 'لا يعمل، الرمز ' + r.status), e => all('محجوب، ' + e.message));
 }
 let counted = null; const saved = b => { if (counted !== b) { counted = b; tally('saved'); } };
 const how = () => { const t = ios ? 'اضغط «احفظ الفيديو»، ثم اختر من القائمة: حفظ الفيديو' : droid && !inside ? 'اضغط «احفظ الفيديو»، وستجده في التنزيلات أو معرض الصور' : ''; say(t); $('msg').className = t ? 'key' : ''; };
@@ -57,11 +58,13 @@ async function build() {
   const id = ++job; const live = () => id === job;
   if (S.bg === 'photo' && !S.files.length) { wait(null); btn('اختر صورة أولًا'); return say('اختر صورة من جهازك'); } if (S.bg === 'video' && !S.video) { wait(null); btn('اختر الفيديو أولًا'); return say('اختر مقطع فيديو من جهازك'); }
   try {
-    let k = 0; const n = S.b - S.a + 1, rec = state.lib.reciters.find(r => r.id === S.rec); wait('يجري تحميل التلاوة', 0);
+    let k = 0; const n = S.b - S.a + 1, rec = state.lib.reciters.find(r => r.id === S.rec), since = performance.now(); wait('يجري تحميل التلاوة', 0);
+    // the picture is fetched together with the recitation, not after it
+    const sc = SCENES.find(s => s.id === S.scene), back = S.bg === 'scene' ? (sc.clip ? (reels[sc.id] ||= (r => r.init().then(() => r))(new Reel(sc))).catch(() => { delete reels[sc.id]; const r = new Ready(sc); return r.init().then(() => r); }) : (r => r.init().then(() => r))(new Ready(sc))) : Promise.resolve(S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video))); back.catch(() => { });
     const p = await recite(rec, S.c, S.a, S.b, () => live() && wait('يجري تحميل التلاوة', ++k / n)); if (!live()) return;
     if (p.dur > MAXLEN) { wait(null); btn('قلّل عدد الآيات'); return say(`المقطع طويل (${num(Math.round(p.dur))} ثانية). قلّل عدد الآيات، فالحد الأقصى دقيقتان ونصف.`, 1); }
-    wait('يجري تجهيز الصورة', .9); const sc = SCENES.find(s => s.id === S.scene), bg = S.bg === 'scene' ? (sc.clip ? await (reels[sc.id] ||= new Reel(sc)).init().then(() => reels[sc.id]).catch(() => { delete reels[sc.id]; return new Ready(sc); }) : new Ready(sc)) : S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video));
-    await (fonts ||= loadFonts()).catch(e => { fonts = null; throw e; }); const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('أنشئ المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ${p.dur < 10.5 ? 'ثوانٍ' : 'ثانية'}`;
+    wait('يجري تجهيز الصورة', .9); const bg = await back; if (!live()) return;
+    await (fonts ||= loadFonts()).catch(e => { fonts = null; throw e; }); const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('أنشئ المقطع'); timed.ready = performance.now() - since; $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ${p.dur < 10.5 ? 'ثوانٍ' : 'ثانية'}`;
   } catch (e) { console.error(e); if (live()) { wait(null); failed = !e.pick; if (failed) tally('error', { why: /التلاوة/.test(e.message) ? 'audio' : 'other' }); $('make').disabled = !failed; btn(failed ? 'حاول مرة أخرى' : 'تعذّر التجهيز، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'حدث خطأ، حاول مرة أخرى.', 1); } }
 }
 const again = () => { if (failed && !busy && !document.hidden) change(); }; addEventListener('online', again); document.addEventListener('visibilitychange', again);
@@ -86,7 +89,7 @@ $('make').onclick = async () => {
   if (failed) return change();
   if (last) { try { if (await give(last) === false) how(); else say(ios ? 'تمّ. راجع الآيات قبل النشر.' : 'تمّ حفظ الفيديو. راجع الآيات قبل النشر.'); } catch { say('تعذّر الحفظ، اضغط مرة أخرى.', 1); } return; } if (busy || !mv) return;
   halt(); show('live'); busy = true; let quit = false; $('stop').hidden = false; $('luck').hidden = true; btn('جارٍ إنشاء المقطع', 0); $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('stop').onclick = () => { quit = true; }; $('make').disabled = $('luck').disabled = true; document.querySelector('main').inert = true; say('أبقِ الصفحة مفتوحة حتى يكتمل المقطع.'); let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch { }
-  try { const me = mv, a = performance.now(), b = await save(me, u => { const q = num(Math.round(u * 100)); wait(`جارٍ إنشاء المقطع ${q}٪`, u); btn(`جارٍ إنشاء المقطع ${q}٪`, u); }, () => quit); globalThis.TOOK = performance.now() - a; if (b) { last = b; tally('made', { reciter: S.rec, sura: S.c, back: S.bg === 'scene' ? S.scene : S.bg }); btn('احفظ الفيديو'); how(); show('done'); if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); $('done').src = blobURL; $('done').play().catch(() => { }); } else { btn('أنشئ المقطع'); say('أُوقف الإنشاء.'); } }
+  try { const me = mv, a = performance.now(), b = await save(me, u => { const q = num(Math.round(u * 100)); wait(`جارٍ إنشاء المقطع ${q}٪`, u); btn(`جارٍ إنشاء المقطع ${q}٪`, u); }, () => quit); globalThis.TOOK = timed.made = performance.now() - a; if (b) { timed.dur = me.p.dur; timed.show?.(); last = b; tally('made', { reciter: S.rec, sura: S.c, back: S.bg === 'scene' ? S.scene : S.bg }); btn('احفظ الفيديو'); how(); show('done'); if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); $('done').src = blobURL; $('done').play().catch(() => { }); } else { btn('أنشئ المقطع'); say('أُوقف الإنشاء.'); } }
   catch (e) { console.error(e); globalThis.FAIL = e.stack; tally('error', { why: 'make' }); btn('حاول مرة أخرى'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'تعذّر إكمال المقطع على هذا الجهاز. جرّب عددًا أقل من الآيات أو أغلق التطبيقات الأخرى.', 1); }
   busy = false; lock?.release?.(); $('stop').hidden = true; $('luck').hidden = !!last; wait(null); $('make').disabled = $('luck').disabled = false; document.querySelector('main').inert = false; if (!last) still();
 };

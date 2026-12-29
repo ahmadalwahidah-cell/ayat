@@ -1,15 +1,17 @@
 // Puts recitation, verses and picture together; the same drawing code serves the preview and the saved video.
 import * as M from '../lib/mediabunny.min.mjs';
-import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=19';
-import { voice, wordsLike } from './align.js?v=19';
-import { verseLayer, titleLayer } from './text.js?v=19';
-import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=19';
+import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=20';
+import { voice, wordsLike } from './align.js?v=20';
+import { verseLayer, titleLayer } from './text.js?v=20';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=20';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
 const local = globalThis.DEMO || null, packs = {};
 // loading: few requests at a time, newest choice first, and a choice the visitor has left is dropped
 const files = new Map(), sound = new Map(), going = new Map(), line = []; let turn = 0, open = 0;
+const lane = new MessageChannel(); const waiting = []; lane.port1.onmessage = () => waiting.shift()?.();
+const breathe = () => new Promise(r => { waiting.push(r); lane.port2.postMessage(0); }); // lets the page draw and answer touches, without the few milliseconds a timer always costs
 const nap = ms => new Promise(r => setTimeout(r, ms)), weigh = m => { let n = 0; for (const x of m.values()) n += x.byteLength; return n; };
 const hold = (m, k, x, max) => { m.delete(k); m.set(k, x); for (const o of m.keys()) { if (weigh(m) <= max || o === k) break; m.delete(o); } };
 const next = () => { while (open < 6 && line.length) { const f = line.shift(); open++; f().finally(() => { open--; next(); }); } };
@@ -51,17 +53,22 @@ export function ayahAudio(rec, c, v) {
 
 const LIGHT = { afasy: 'Alafasy_64kbps', shatri: 'Abu_Bakr_Ash-Shaatree_64kbps', husary: 'Husary_64kbps', rifai: 'Hani_Rifai_64kbps' };
 const known = new Map(); // reference voices already measured
-async function listen(rec, c, v, x) { // word times for a reciter who has no timing file
-  const dur = x.length / RATE, plain = wordTimes(null, c, v, dur); if (size(c, v) < 40) { const B = voice(x), k = (B.b - B.a) / 40 / (plain.end - plain.t[0]), s = B.a / 40; return { t: plain.t.map(t => s + (t - plain.t[0]) * k), end: B.b / 40 + .02, sure: plain.t.map(() => false) }; }
+// reference voices for a reciter who has no timing file: asked for together with his own recitation, not after it
+async function likes(rec, c, v) {
+  if (size(c, v) < 40) return [];
   const cl = await cleanRefs(), m = cl.m[c - 1][v - 1], ids = [...cl.ids.filter((_, k) => m >> k & 1), ...cl.ids.filter((_, k) => !(m >> k & 1))].filter(id => id !== rec.id && (!local || local[`${id}/${z3(c)}${z3(v)}`])).slice(0, 3);
-  const refs = (await Promise.all(ids.map(async id => { const key = id + c + ':' + v; if (known.has(key)) return known.get(key); try { const T = await loadTiming(id); if (!T[c - 1][v - 1]) return null; const r = state.lib.reciters.find(q => q.id === id), y = await ayahAudio(LIGHT[id] ? { id, dir: LIGHT[id], name: r.name } : r, c, v), o = { v: voice(y), t: wordTimes(T, c, v, y.length / RATE).t }; known.set(key, o); return o; } catch { return null; } }))).filter(Boolean);
-  if (!refs.length) throw new Error('تعذّر تجهيز توقيت الآيات. تأكد من الاتصال بالإنترنت، ثم اضغط «حاول مرة أخرى».');
-  return wordsLike(refs, voice(x));
+  return (await Promise.all(ids.map(async id => { const key = id + c + ':' + v; if (known.has(key)) return known.get(key); try { const [T, y] = await Promise.all([loadTiming(id), ayahAudio(LIGHT[id] ? { id, dir: LIGHT[id], name: state.lib.reciters.find(q => q.id === id).name } : state.lib.reciters.find(q => q.id === id), c, v)]); if (!T[c - 1][v - 1]) return null; const o = { v: voice(y), t: wordTimes(T, c, v, y.length / RATE).t }; known.set(key, o); return o; } catch { return null; } }))).filter(Boolean);
+}
+async function listen(c, v, x, more) { // word times for a reciter who has no timing file
+  const dur = x.length / RATE, plain = wordTimes(null, c, v, dur); if (size(c, v) < 40) { const B = voice(x), k = (B.b - B.a) / 40 / (plain.end - plain.t[0]), s = B.a / 40; return { t: plain.t.map(t => s + (t - plain.t[0]) * k), end: B.b / 40 + .02, sure: plain.t.map(() => false) }; }
+  const refs = await more; if (!refs.length) throw new Error('تعذّر تجهيز توقيت الآيات. تأكد من الاتصال بالإنترنت، ثم اضغط «حاول مرة أخرى».');
+  await breathe(); return wordsLike(refs, voice(x));
 }
 // sound track + verse screens for c:a-b
 export async function recite(rec, c, a, b, tick = () => { }) {
-  turn++; const [T, ...P] = await Promise.all([rec.t ? loadTiming(rec.id) : null, ...Array.from({ length: b - a + 1 }, (_, i) => ayahAudio(rec, c, a + i).then(x => (tick(), x)))]);
-  const TM = []; for (let i = 0; i < P.length; i++) TM.push(rec.t ? wordTimes(T, c, a + i, P[i].length / RATE) : await listen(rec, c, a + i, P[i]));
+  turn++; const own = Array.from({ length: b - a + 1 }, (_, i) => ayahAudio(rec, c, a + i).then(x => (tick(), x))), more = rec.t ? [] : own.map((_, i) => likes(rec, c, a + i)); more.forEach(q => q.catch(() => { }));
+  const [T, ...P] = await Promise.all([rec.t ? loadTiming(rec.id) : null, ...own]);
+  const TM = []; for (let i = 0; i < P.length; i++) TM.push(rec.t ? wordTimes(T, c, a + i, P[i].length / RATE) : await listen(c, a + i, P[i], more[i]));
   let n = Math.round(PRE * RATE), segs = []; const at = [];
   P.forEach((x, i) => {
     const tm = TM[i]; let s0 = 0; if (!i) s0 = Math.max(0, Math.floor((tm.t[0] - .12) * RATE));
@@ -169,10 +176,10 @@ export async function save(mv, tick, stop = () => false) {
   const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(cv, { codec: VC, bitrate: bit, keyFrameInterval: 2 }), as = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
   out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); await out.start(); await bg.open?.(p.dur, n);
   const chunk = RATE; let ap = 0; const feed = async to => { while (ap < p.pcm.length && ap / RATE < to) { const e = Math.min(p.pcm.length, ap + chunk), b = new AudioBuffer({ length: e - ap, numberOfChannels: 2, sampleRate: RATE }); for (const k of [0, 1]) b.copyToChannel(p.pcm.subarray(ap, e), k); await as.add(b); ap = e; } };
-  try {
+  let seen = 0, slept = 0; try {
     for (let i = 0; i < n; i++) {
       if (stop()) { await out.cancel(); return null; }
-      const t = i / FPS; await feed(t + 1); mv.paint(x, t, bg.frame ? await bg.frame(i, t, p.dur) : bg.at(t, p.dur)); await vs.add(t, 1 / FPS); if (i % 6 === 0) { tick(i / n); await new Promise(r => setTimeout(r)); }
+      const t = i / FPS; await feed(t + 1); mv.paint(x, t, bg.frame ? await bg.frame(i, t, p.dur) : bg.at(t, p.dur)); await vs.add(t, 1 / FPS); const now = performance.now(); if (now - seen > 60) { tick(i / n); if (now - slept > 400) { await nap(0); slept = now; } else await breathe(); seen = performance.now(); }
     }
     await feed(1e9); await out.finalize();
   } finally { await bg.close?.(); }

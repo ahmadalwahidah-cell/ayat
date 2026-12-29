@@ -1,14 +1,14 @@
 // Verse lettering: shaped by HarfBuzz and drawn as outlines, so it looks exactly the same on every phone.
-import { hb } from './hb.js?v=19';
-import { hangs } from './quran.js?v=19';
+import { hb } from './hb.js?v=20';
+import { hangs } from './quran.js?v=20';
 const root = new URL('../', import.meta.url);
 const F = {};
 export async function loadFonts() {
-  for (const [k, f] of [['q', 'AmiriQuran.ttf'], ['b', 'Amiri-Bold.ttf'], ['r', 'Amiri-Regular.ttf']]) {
+  await Promise.all([['q', 'AmiriQuran.ttf'], ['b', 'Amiri-Bold.ttf'], ['r', 'Amiri-Regular.ttf']].map(async ([k, f]) => {
     const buf = await (await fetch(new URL('fonts/' + f, root))).arrayBuffer();
     const face = new hb.Face(new hb.Blob(buf)), font = new hb.Font(face);
     F[k] = { font, upem: face.upem, path: new Map(), run: new Map() };
-  }
+  }));
 }
 function one(k, text, dir) {
   const f = F[k], b = new hb.Buffer(); b.addText(text); b.setDirection(dir); b.setScript('Arab'); b.setLanguage('ar'); hb.shape(f.font, b);
