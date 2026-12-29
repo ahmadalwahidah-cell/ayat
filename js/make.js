@@ -1,9 +1,9 @@
 // Puts recitation, verses and picture together; the same drawing code serves the preview and the saved video.
 import * as M from '../lib/mediabunny.min.mjs';
-import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=20';
-import { voice, wordsLike } from './align.js?v=20';
-import { verseLayer, titleLayer } from './text.js?v=20';
-import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=20';
+import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=21';
+import { voice, wordsLike } from './align.js?v=21';
+import { verseLayer, titleLayer } from './text.js?v=21';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=21';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
@@ -18,10 +18,10 @@ const next = () => { while (open < 6 && line.length) { const f = line.shift(); o
 async function awake() { // a phone stops downloads behind the photo picker or another app: wait for the visitor to return
   for (let i = 0; i < 240 && globalThis.document?.hidden; i++) await nap(250); for (let i = 0; i < 40 && globalThis.navigator?.onLine === false; i++) await nap(250);
 }
-async function download(url) { // gives up only when nothing arrives for 15 seconds, however slow the line is
-  const c = new AbortController(); let k; const live = () => { clearTimeout(k); k = setTimeout(() => c.abort(), 15000); }; live();
+async function download(url, first = 15000) { // gives up only when nothing arrives for 15 seconds, however slow the line is; a host that does not answer at all is left sooner
+  const c = new AbortController(); let k; const live = (ms = 15000) => { clearTimeout(k); k = setTimeout(() => c.abort(), ms); }; live(first);
   try {
-    const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw Object.assign(new Error('http ' + r.status), { status: r.status }); if (!r.body?.getReader) return await r.arrayBuffer();
+    const r = await fetch(url, { signal: c.signal }); live(); if (!r.ok) throw Object.assign(new Error('http ' + r.status), { status: r.status }); if (!r.body?.getReader) return await r.arrayBuffer();
     const d = r.body.getReader(), L = []; let n = 0; for (; ;) { const { done, value } = await d.read(); if (done) break; live(); L.push(value); n += value.length; }
     if (!n) throw new Error('empty'); const o = new Uint8Array(n); n = 0; for (const x of L) { o.set(x, n); n += x.length; } return o.buffer;
   } finally { clearTimeout(k); }
@@ -37,7 +37,7 @@ export function ayahAudio(rec, c, v) {
   const f = `${z3(c)}${z3(v)}`, key = rec.dir + f; if (sound.has(key)) { const x = sound.get(key); hold(sound, key, x, 6e7); return Promise.resolve(x); }
   const was = going.get(key); if (was) { was.turn = turn; return was.p; }
   const urls = [`https://everyayah.com/data/${rec.dir}/${f}.mp3`, SPARE[rec.id] ? `https://verses.quran.com/${SPARE[rec.id]}/${f}.mp3` : `https://www.everyayah.com/data/${rec.dir}/${f}.mp3`];
-  const pull = async k => { if (local) { if (!local[`${rec.id}/${f}`]) throw new Error('not in demo'); const [o, n] = local[`${rec.id}/${f}`]; packs[rec.id] ||= fetch(new URL(`audio/${rec.id}.mp3`, root)).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); try { return (await packs[rec.id]).slice(o, o + n); } catch (e) { delete packs[rec.id]; throw e; } } return download(urls[k % 2]); };
+  const pull = async k => { if (local) { if (!local[`${rec.id}/${f}`]) throw new Error('not in demo'); const [o, n] = local[`${rec.id}/${f}`]; packs[rec.id] ||= fetch(new URL(`audio/${rec.id}.mp3`, root)).then(r => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); }); try { return (await packs[rec.id]).slice(o, o + n); } catch (e) { delete packs[rec.id]; throw e; } } return download(urls[k % 2], k ? 15000 : 6000); };
   const me = { turn }, left = () => { if (me.turn !== turn) throw new Error('left'); };
   const work = async () => {
     let err; for (let k = 0; k < 7; k++) {
