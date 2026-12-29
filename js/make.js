@@ -1,9 +1,9 @@
 // Puts recitation, verses and picture together; the same drawing code serves the preview and the saved video.
 import * as M from '../lib/mediabunny.min.mjs';
-import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=17';
-import { voice, wordsLike } from './align.js?v=17';
-import { verseLayer, titleLayer } from './text.js?v=17';
-import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=17';
+import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=18';
+import { voice, wordsLike } from './align.js?v=18';
+import { verseLayer, titleLayer } from './text.js?v=18';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=18';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');

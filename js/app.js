@@ -1,13 +1,14 @@
-import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=17';
-import { loadFonts } from './text.js?v=17';
-import { SCENES, LIKE, GROUPS } from './scene.js?v=17';
-import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js?v=17';
+import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=18';
+import { loadFonts } from './text.js?v=18';
+import { SCENES, LIKE, GROUPS } from './scene.js?v=18';
+import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js?v=18';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
-// anonymous totals (how many made, saved): opens a tiny empty page of this site, counted like any page view.
-// no name, picture or visitor id is sent, and nothing here waits for it
-const tally = (...paths) => { try { if (location.hostname !== 'ayat-aw.pages.dev' || /[?&]test\b/.test(location.search)) return; paths.forEach((x, i) => setTimeout(() => { const f = el('iframe', { src: '/n/' + x, tabIndex: -1 }); f.style.cssText = 'position:absolute;width:1px;height:1px;left:-9px;top:0;border:0;opacity:0;pointer-events:none'; f.setAttribute('aria-hidden', 'true'); document.body.append(f); setTimeout(() => f.remove(), 12000); }, i * 300)); } catch { } };
-let counted = null; const saved = b => { if (counted !== b) { counted = b; tally('saved'); } };
 const UA = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(UA), droid = /Android/i.test(UA), inside = /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter/i.test(UA); // inside: opened within another app
+// anonymous totals, sent to this site itself: how many opened, made and saved. No name, picture or visitor id, and nothing waits for it.
+// VISITS: one visit in every so many is sent, and stands for all of them. 0 turns all counting off
+const VISITS = globalThis.VISITS ?? 4, from = (r => /instagram/i.test(r) ? 'instagram' : /tiktok|musical_ly|bytedance/i.test(r) ? 'tiktok' : /FBAN|FBAV|facebook/i.test(r) ? 'facebook' : /snapchat/i.test(r) ? 'snapchat' : /whatsapp/i.test(r) ? 'whatsapp' : /twitter|\/\/t\.co\b|\/\/x\.com/i.test(r) ? 'x' : 'other')(UA + ' ' + document.referrer);
+const tally = (e, q = {}) => { try { if (!VISITS || location.hostname !== 'ayat-aw.pages.dev' || /[?&]test\b/.test(location.search)) return; fetch('/api/c', { method: 'POST', body: JSON.stringify({ e, from, device: ios ? 'iphone' : droid ? 'android' : 'computer', ...q }), keepalive: true, credentials: 'omit' }).catch(() => { }); } catch { } };
+let counted = null; const saved = b => { if (counted !== b) { counted = b; tally('saved'); } };
 const how = () => { const t = ios ? 'اضغط «احفظ الفيديو»، ثم اختر من القائمة: حفظ الفيديو' : droid && !inside ? 'اضغط «احفظ الفيديو»، وستجده في التنزيلات أو معرض الصور' : ''; say(t); $('msg').className = t ? 'key' : ''; };
 const S = { c: 0, a: 0, b: 0, rec: 'shuraim', bg: 'scene', scene: 'stream', files: [], video: null, how: 'topic', topic: '' };
 const demo = globalThis.DEMO && new Set(Object.keys(globalThis.DEMO).map(k => k.split('/')[1])), has = (c, a, b) => { if (!demo) return true; for (let v = a; v <= b; v++) if (!demo.has(String(c).padStart(3, '0') + String(v).padStart(3, '0'))) return false; return true; };
@@ -55,7 +56,7 @@ async function build() {
     if (p.dur > MAXLEN) { wait(null); btn('قلّل عدد الآيات'); return say(`المقطع طويل (${num(Math.round(p.dur))} ثانية). قلّل عدد الآيات، فالحد الأقصى دقيقتان ونصف.`, 1); }
     wait('يجري تجهيز الصورة', .9); const sc = SCENES.find(s => s.id === S.scene), bg = S.bg === 'scene' ? (sc.clip ? await (reels[sc.id] ||= new Reel(sc)).init().then(() => reels[sc.id]).catch(() => { delete reels[sc.id]; return new Ready(sc); }) : new Ready(sc)) : S.bg === 'photo' ? (pics ||= new Photos([...S.files])) : (clip ||= new Clip(S.video));
     await (fonts ||= loadFonts()).catch(e => { fonts = null; throw e; }); const m = await new Movie(p, bg).init(); if (!live()) return; mv = m; if (sndURL) URL.revokeObjectURL(sndURL); sndURL = URL.createObjectURL(wav(p.pcm)); snd ||= new Audio(); snd.src = sndURL; snd.preload = 'auto'; still(); wait(null); $('make').disabled = false; btn('أنشئ المقطع'); $('what').textContent = `${refText(S.c, S.a, S.b)}، ${rec.name}، ${num(Math.round(p.dur))} ${p.dur < 10.5 ? 'ثوانٍ' : 'ثانية'}`;
-  } catch (e) { console.error(e); if (live()) { wait(null); failed = !e.pick; if (failed) tally('error/' + (/التلاوة/.test(e.message) ? 'audio' : 'other')); $('make').disabled = !failed; btn(failed ? 'حاول مرة أخرى' : 'تعذّر التجهيز، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'حدث خطأ، حاول مرة أخرى.', 1); } }
+  } catch (e) { console.error(e); if (live()) { wait(null); failed = !e.pick; if (failed) tally('error', { why: /التلاوة/.test(e.message) ? 'audio' : 'other' }); $('make').disabled = !failed; btn(failed ? 'حاول مرة أخرى' : 'تعذّر التجهيز، غيّر الاختيار'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'حدث خطأ، حاول مرة أخرى.', 1); } }
 }
 const again = () => { if (failed && !busy && !document.hidden) change(); }; addEventListener('online', again); document.addEventListener('visibilitychange', again);
 $('play').onclick = () => {
@@ -79,8 +80,8 @@ $('make').onclick = async () => {
   if (failed) return change();
   if (last) { try { if (await give(last) === false) how(); else say(ios ? 'تمّ. راجع الآيات قبل النشر.' : 'تمّ حفظ الفيديو. راجع الآيات قبل النشر.'); } catch { say('تعذّر الحفظ، اضغط مرة أخرى.', 1); } return; } if (busy || !mv) return;
   halt(); show('live'); busy = true; let quit = false; $('stop').hidden = false; $('luck').hidden = true; btn('جارٍ إنشاء المقطع', 0); $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' }); $('stop').onclick = () => { quit = true; }; $('make').disabled = $('luck').disabled = true; document.querySelector('main').inert = true; say('أبقِ الصفحة مفتوحة حتى يكتمل المقطع.'); let lock = null; try { lock = await navigator.wakeLock?.request('screen'); } catch { }
-  try { const me = mv, a = performance.now(), b = await save(me, u => { const q = num(Math.round(u * 100)); wait(`جارٍ إنشاء المقطع ${q}٪`, u); btn(`جارٍ إنشاء المقطع ${q}٪`, u); }, () => quit); globalThis.TOOK = performance.now() - a; if (b) { last = b; tally('made', 'reciter/' + S.rec, 'sura/' + S.c, S.bg === 'scene' ? 'scene/' + S.scene : 'own/' + S.bg); btn('احفظ الفيديو'); how(); show('done'); if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); $('done').src = blobURL; $('done').play().catch(() => { }); } else { btn('أنشئ المقطع'); say('أُوقف الإنشاء.'); } }
-  catch (e) { console.error(e); globalThis.FAIL = e.stack; tally('error/make'); btn('حاول مرة أخرى'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'تعذّر إكمال المقطع على هذا الجهاز. جرّب عددًا أقل من الآيات أو أغلق التطبيقات الأخرى.', 1); }
+  try { const me = mv, a = performance.now(), b = await save(me, u => { const q = num(Math.round(u * 100)); wait(`جارٍ إنشاء المقطع ${q}٪`, u); btn(`جارٍ إنشاء المقطع ${q}٪`, u); }, () => quit); globalThis.TOOK = performance.now() - a; if (b) { last = b; tally('made', { reciter: S.rec, sura: S.c, back: S.bg === 'scene' ? S.scene : S.bg }); btn('احفظ الفيديو'); how(); show('done'); if (blobURL) URL.revokeObjectURL(blobURL); blobURL = URL.createObjectURL(b); $('done').src = blobURL; $('done').play().catch(() => { }); } else { btn('أنشئ المقطع'); say('أُوقف الإنشاء.'); } }
+  catch (e) { console.error(e); globalThis.FAIL = e.stack; tally('error', { why: 'make' }); btn('حاول مرة أخرى'); say(/[\u0600-\u06ff]/.test(e.message) ? e.message : 'تعذّر إكمال المقطع على هذا الجهاز. جرّب عددًا أقل من الآيات أو أغلق التطبيقات الأخرى.', 1); }
   busy = false; lock?.release?.(); $('stop').hidden = true; $('luck').hidden = !!last; wait(null); $('make').disabled = $('luck').disabled = false; document.querySelector('main').inert = false; if (!last) still();
 };
 const luck = () => { const p = pick(state.lib.passages.filter(p => has(p.c, p.a, p.b) && !(p.c === S.c && p.a === S.a))); S.rec = pick(recs.slice(0, state.lib.top)).id; showRec(); S.topic = ''; S.how = 'topic'; choose(p); showHow(); };
@@ -108,6 +109,6 @@ try {
     if (recs.some(r => r.id === h.get('r'))) S.rec = h.get('r'); if (SCENES.some(x => x.id === h.get('s'))) S.scene = h.get('s'); if (/^(photo|video)$/.test(h.get('b'))) S.bg = h.get('b'); return true;
   };
   ask(); addEventListener('hashchange', () => { if (!busy && ask()) { showRec(); showBg(); refs(); showHow(); change(); } });
-  showRec(); showBg(); refs(); showHow(); change(); $('quick').disabled = false;
+  showRec(); showBg(); refs(); showHow(); change(); $('quick').disabled = false; if (Math.random() * VISITS < 1) tally('visit', { n: VISITS });
   document.querySelector('a[href="ayat-skill.zip"]')?.addEventListener('click', () => tally('skill'));
 } catch (e) { console.error(e); wait('لم تُفتح الصفحة كاملة. حدّثها أو افتحها في سفاري أو كروم.', 0); }
