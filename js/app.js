@@ -1,13 +1,19 @@
-import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=18';
-import { loadFonts } from './text.js?v=18';
-import { SCENES, LIKE, GROUPS } from './scene.js?v=18';
-import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js?v=18';
+import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=19';
+import { loadFonts } from './text.js?v=19';
+import { SCENES, LIKE, GROUPS } from './scene.js?v=19';
+import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, MAXLEN } from './make.js?v=19';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
 const UA = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(UA), droid = /Android/i.test(UA), inside = /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter/i.test(UA); // inside: opened within another app
 // anonymous totals, sent to this site itself: how many opened, made and saved. No name, picture or visitor id, and nothing waits for it.
 // VISITS: one visit in every so many is sent, and stands for all of them. 0 turns all counting off
 const VISITS = globalThis.VISITS ?? 4, from = (r => /instagram/i.test(r) ? 'instagram' : /tiktok|musical_ly|bytedance/i.test(r) ? 'tiktok' : /FBAN|FBAV|facebook/i.test(r) ? 'facebook' : /snapchat/i.test(r) ? 'snapchat' : /whatsapp/i.test(r) ? 'whatsapp' : /twitter|\/\/t\.co\b|\/\/x\.com/i.test(r) ? 'x' : 'other')(UA + ' ' + document.referrer);
-const tally = (e, q = {}) => { try { if (!VISITS || location.hostname !== 'ayat-aw.pages.dev' || /[?&]test\b/.test(location.search)) return; fetch('/api/c', { method: 'POST', body: JSON.stringify({ e, from, device: ios ? 'iphone' : droid ? 'android' : 'computer', ...q }), keepalive: true, credentials: 'omit' }).catch(() => { }); } catch { } };
+const post = (e, q) => fetch('https://ayat-aw.pages.dev/api/c', { method: 'POST', body: JSON.stringify({ e, from, device: ios ? 'iphone' : droid ? 'android' : 'computer', ...q }), keepalive: true, credentials: 'omit' });
+const tally = (e, q = {}) => { try { if (!VISITS || !/^(ayat-aw\.pages\.dev|ahmadalwahidah-cell\.github\.io)$/.test(location.hostname) || /[?&](test|check)\b/.test(location.search)) return; post(e, q).catch(() => { }); } catch { } };
+if (/[?&]check\b/.test(location.search)) { // ?check: shows on the phone itself whether counting gets through
+  const box = el('p', { id: 'check' }); box.style.cssText = 'grid-column:1/-1;background:var(--ink);color:var(--bg);border-radius:18px;padding:18px;font-size:19px;line-height:1.8;white-space:pre-line'; document.querySelector('.wrap').prepend(box);
+  const show = t => { box.textContent = `فحص العدّاد\nالنتيجة: ${t}\nالعنوان: ${location.hostname === 'ayat-aw.pages.dev' ? 'الأساسي' : location.hostname}\nالنسخة: ١٩\nالجهاز: ${ios ? 'آيفون' : droid ? 'أندرويد' : 'كمبيوتر'}، ${from}`; };
+  show('جارٍ الفحص'); post('check', {}).then(r => show(r.status === 204 ? 'يعمل' : 'لا يعمل، الرمز ' + r.status), e => show('محجوب، ' + e.message));
+}
 let counted = null; const saved = b => { if (counted !== b) { counted = b; tally('saved'); } };
 const how = () => { const t = ios ? 'اضغط «احفظ الفيديو»، ثم اختر من القائمة: حفظ الفيديو' : droid && !inside ? 'اضغط «احفظ الفيديو»، وستجده في التنزيلات أو معرض الصور' : ''; say(t); $('msg').className = t ? 'key' : ''; };
 const S = { c: 0, a: 0, b: 0, rec: 'shuraim', bg: 'scene', scene: 'stream', files: [], video: null, how: 'topic', topic: '' };
