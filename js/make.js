@@ -1,9 +1,10 @@
 // Puts recitation, verses and picture together; the same drawing code serves the preview and the saved video.
 import * as M from '../lib/mediabunny.min.mjs';
-import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=21';
-import { voice, wordsLike } from './align.js?v=21';
-import { verseLayer, titleLayer } from './text.js?v=21';
-import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=21';
+import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=22';
+import { voice, wordsLike } from './align.js?v=22';
+import { verseLayer, titleLayer } from './text.js?v=22';
+import { Painter } from './gl.js?v=22';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=22';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
@@ -167,19 +168,20 @@ export class Movie {
   live(x, t) { this.paint(x, t, this.bg.live ? this.bg.live(t) : this.bg.at(t, this.p.dur)); }
 }
 
-export async function save(mv, tick, stop = () => false) {
+let PT = null; export const painter = () => PT ||= new Painter();
+export async function save(mv, tick, stop = () => false, o = {}) {
   const { p, bg } = mv, n = Math.round(p.dur * FPS); let w = W, h = H, bit = 9e6; const VC = globalThis.TEST_CODEC || 'avc';
   if (!('VideoEncoder' in globalThis)) throw new Error('هذا المتصفح قديم ولا يستطيع إنشاء الفيديو. حدّث جهازك أو افتح الموقع في كروم.');
   if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) { w = 720; h = 1280; bit = 5e6; if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) throw new Error('هذا المتصفح لا يستطيع إنشاء الفيديو. افتح الموقع في نسخة حديثة من سفاري أو كروم.'); }
   if (!(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 192000 }))) (await import('../lib/mediabunny-aac-encoder.min.mjs')).registerAacEncoder();
-  const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const x = cv.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'high'; x.setTransform(w / W, 0, 0, h / H, 0, 0);
-  const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(cv, { codec: VC, bitrate: bit, keyFrameInterval: 2 }), as = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
+  const pt = o.gl ? painter() : null, straight = pt && w === W, cv = straight ? pt.c : document.createElement('canvas'); let x = null; if (!straight) { cv.width = w; cv.height = h; x = cv.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'high'; x.setTransform(w / W, 0, 0, h / H, 0, 0); }
+  const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(cv, { codec: VC, bitrate: bit, keyFrameInterval: 2, ...o.enc }), as = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
   out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); await out.start(); await bg.open?.(p.dur, n);
   const chunk = RATE; let ap = 0; const feed = async to => { while (ap < p.pcm.length && ap / RATE < to) { const e = Math.min(p.pcm.length, ap + chunk), b = new AudioBuffer({ length: e - ap, numberOfChannels: 2, sampleRate: RATE }); for (const k of [0, 1]) b.copyToChannel(p.pcm.subarray(ap, e), k); await as.add(b); ap = e; } };
   let seen = 0, slept = 0; try {
     for (let i = 0; i < n; i++) {
       if (stop()) { await out.cancel(); return null; }
-      const t = i / FPS; await feed(t + 1); mv.paint(x, t, bg.frame ? await bg.frame(i, t, p.dur) : bg.at(t, p.dur)); await vs.add(t, 1 / FPS); const now = performance.now(); if (now - seen > 60) { tick(i / n); if (now - slept > 400) { await nap(0); slept = now; } else await breathe(); seen = performance.now(); }
+      const t = i / FPS; await feed(t + 1); const b = bg.frame ? await bg.frame(i, t, p.dur) : bg.at(t, p.dur); if (pt) { pt.paint(mv, t, b); if (!straight) x.drawImage(pt.c, 0, 0, W, H); } else mv.paint(x, t, b); await vs.add(t, 1 / FPS); const now = performance.now(); if (now - seen > 60) { tick(i / n); if (now - slept > 400) { await nap(0); slept = now; } else await breathe(); seen = performance.now(); }
     }
     await feed(1e9); await out.finalize();
   } finally { await bg.close?.(); }
