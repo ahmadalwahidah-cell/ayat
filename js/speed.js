@@ -1,9 +1,9 @@
 // ?speed: times each stage of making a video on this very phone. Not part of the visitor's page.
 import * as M from '../lib/mediabunny.min.mjs';
-import { recite, Movie, Ready, save, painter } from './make.js?v=23';
-import { SCENES } from './scene.js?v=23';
-import { state } from './quran.js?v=23';
-import { loadFonts } from './text.js?v=23';
+import { recite, Movie, Ready, save, painter } from './make.js?v=24';
+import { SCENES } from './scene.js?v=24';
+import { state } from './quran.js?v=24';
+import { loadFonts } from './text.js?v=24';
 const box = document.createElement('p'); box.id = 'speed'; box.style.cssText = 'position:fixed;inset:0;z-index:99;overflow:auto;background:#f6f1e4;color:#0b2622;padding:24px 22px;font-size:20px;line-height:1.9;white-space:pre-line'; document.body.append(box);
 const L = [], n1 = x => x.toLocaleString('ar-EG', { maximumFractionDigits: 1 }), say = t => { box.textContent = 'قياس السرعة على هذا الجهاز\n' + L.join('\n') + '\n' + t; };
 export async function run() {

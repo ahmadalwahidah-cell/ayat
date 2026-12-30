@@ -1,10 +1,10 @@
 // Puts recitation, verses and picture together; the same drawing code serves the preview and the saved video.
 import * as M from '../lib/mediabunny.min.mjs';
-import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=23';
-import { voice, wordsLike } from './align.js?v=23';
-import { verseLayer, titleLayer } from './text.js?v=23';
-import { Painter } from './gl.js?v=23';
-import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=23';
+import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=24';
+import { voice, wordsLike } from './align.js?v=24';
+import { verseLayer, titleLayer } from './text.js?v=24';
+import { Painter } from './gl.js?v=24';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=24';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
@@ -171,13 +171,24 @@ export class Movie {
 
 // the quick way of drawing; null on a device that cannot do it, and then the older way is used
 let PT = null, cannot = false; export const painter = () => { if (PT?.g.isContextLost()) PT = null; if (!PT && !cannot) try { PT = new Painter(); } catch (e) { console.warn(e); cannot = true; } return PT; };
+// Safari labels its files as full range while the picture inside is ordinary video range, so black would look grey. The stream itself decides: without a flag of its own it is ordinary range
+export function fullRange(avcC) {
+  try {
+    const d = new Uint8Array(avcC.buffer ?? avcC, avcC.byteOffset ?? 0, avcC.byteLength), n = d[6] << 8 | d[7], r = []; for (let i = 8, z = 0; i < 8 + n; i++) { if (z >= 2 && d[i] === 3) { z = 0; continue; } z = d[i] ? 0 : z + 1; r.push(d[i]); }
+    let p = 8; const u = k => { let v = 0; while (k--) { v = v * 2 + (r[p >> 3] >> 7 - (p & 7) & 1); p++; } return v; }, e = () => { let z = 0; while (!u(1) && z < 32) z++; return 2 ** z - 1 + u(z); }, se = () => { const v = e(); return v & 1 ? (v + 1) / 2 : -v / 2; };
+    const prof = u(8); u(16); e(); if ([100, 110, 122, 244, 44, 83, 86, 118, 128].includes(prof)) { const c = e(); if (c === 3) u(1); e(); e(); u(1); if (u(1)) for (let i = 0; i < (c === 3 ? 12 : 8); i++) if (u(1)) { let l = 8, x = 8; for (let j = 0; j < (i < 6 ? 16 : 64); j++) { if (x) x = (l + se() + 256) % 256; l = x || l; } } }
+    e(); const o = e(); if (o === 0) e(); else if (o === 1) { u(1); e(); e(); const k = e(); for (let i = 0; i < k; i++) e(); } e(); u(1); e(); e(); if (!u(1)) u(1); u(1); if (u(1)) { e(); e(); e(); e(); }
+    if (!u(1)) return false; if (u(1) && u(8) === 255) u(32); if (u(1)) u(1); if (!u(1)) return false; u(3); return !!u(1);
+  } catch { return false; }
+}
+const honest = (_, m) => { const c = m?.decoderConfig, q = c?.colorSpace; if (q?.fullRange && c.description && !fullRange(c.description)) c.colorSpace = { primaries: q.primaries, transfer: q.transfer, matrix: q.matrix, fullRange: false }; };
 export async function save(mv, tick, stop = () => false, o = {}) {
   const { p, bg } = mv, n = Math.round(p.dur * FPS); let w = W, h = H, bit = 9e6; const VC = globalThis.TEST_CODEC || 'avc';
   if (!('VideoEncoder' in globalThis)) throw new Error('هذا المتصفح قديم ولا يستطيع إنشاء الفيديو. حدّث جهازك أو افتح الموقع في كروم.');
   if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) { w = 720; h = 1280; bit = 5e6; if (!(await M.canEncodeVideo(VC, { width: w, height: h, bitrate: bit }))) throw new Error('هذا المتصفح لا يستطيع إنشاء الفيديو. افتح الموقع في نسخة حديثة من سفاري أو كروم.'); }
   if (!(await M.canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: RATE, bitrate: 192000 }))) (await import('../lib/mediabunny-aac-encoder.min.mjs')).registerAacEncoder();
   const pt = o.old ? null : painter(), straight = pt && w === W, cv = straight ? pt.c : document.createElement('canvas'); let x = null; if (!straight) { cv.width = w; cv.height = h; x = cv.getContext('2d', { alpha: false }); x.imageSmoothingQuality = 'high'; x.setTransform(w / W, 0, 0, h / H, 0, 0); }
-  const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(cv, { codec: VC, bitrate: bit, keyFrameInterval: 2, ...o.enc }), as = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
+  const out = new M.Output({ format: new M.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new M.BufferTarget() }), vs = new M.CanvasSource(cv, { codec: VC, bitrate: bit, keyFrameInterval: 2, onEncodedPacket: VC === 'avc' ? honest : undefined, ...o.enc }), as = new M.AudioBufferSource({ codec: 'aac', bitrate: 192000 });
   out.addVideoTrack(vs, { frameRate: FPS }); out.addAudioTrack(as); await out.start(); await bg.open?.(p.dur, n);
   const chunk = RATE; let ap = 0; const feed = async to => { while (ap < p.pcm.length && ap / RATE < to) { const e = Math.min(p.pcm.length, ap + chunk), b = new AudioBuffer({ length: e - ap, numberOfChannels: 2, sampleRate: RATE }); for (const k of [0, 1]) b.copyToChannel(p.pcm.subarray(ap, e), k); await as.add(b); ap = e; } };
   let seen = 0, slept = 0; try {
