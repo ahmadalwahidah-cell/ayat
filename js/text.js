@@ -1,6 +1,6 @@
 // Verse lettering: shaped by HarfBuzz and drawn as outlines, so it looks exactly the same on every phone.
-import { hb } from './hb.js?v=25';
-import { hangs } from './quran.js?v=25';
+import { hb } from './hb.js?v=26';
+import { hangs } from './quran.js?v=26';
 const root = new URL('../', import.meta.url);
 const F = {};
 export async function loadFonts() {

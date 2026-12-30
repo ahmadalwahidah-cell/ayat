@@ -1,10 +1,10 @@
 // Puts recitation, verses and picture together; the same drawing code serves the preview and the saved video.
 import * as M from '../lib/mediabunny.min.mjs';
-import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=25';
-import { voice, wordsLike } from './align.js?v=25';
-import { verseLayer, titleLayer } from './text.js?v=25';
-import { Painter } from './gl.js?v=25';
-import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=25';
+import { state, loadTiming, wordTimes, cards, count, name, cleanRefs, size } from './quran.js?v=26';
+import { voice, wordsLike } from './align.js?v=26';
+import { verseLayer, titleLayer } from './text.js?v=26';
+import { Painter } from './gl.js?v=26';
+import { W, H, Renderer, SCENES, fit, measure, mask, fogmap, veil, backing, readyScene } from './scene.js?v=26';
 const root = new URL('../', import.meta.url), RATE = 48000, FPS = 30, PRE = .8, POST = 1.4;
 export const MAXLEN = 150;
 const z3 = n => String(n).padStart(3, '0');
@@ -171,11 +171,11 @@ export class Movie {
 
 // the quick way of drawing; null on a device that cannot do it, and then the older way is used
 let PT = null, cannot = false; export const painter = () => { if (PT?.g.isContextLost()) PT = null; if (!PT && !cannot) try { PT = new Painter(); } catch (e) { console.warn(e); cannot = true; } return PT; };
-// Some browsers (Safari) label the video as full range while the picture inside is ordinary range, so black looks grey; others (Chrome) label it rightly.
-// So one black frame is encoded and read back on this very device: black is 0 in full range and 16 in ordinary range.
+// Some browsers (Safari) label the video as full range while the picture inside is ordinary range, so black looks grey. Seen in two files saved on an iPhone; its decoder widens the range by itself, so it cannot be measured there and is a fixed rule.
+// Others (Chrome) may label it rightly: there one black frame is encoded and read back on this very device: black is 0 in full range and 16 in ordinary range.
 export const range = { full: null, how: '' };
 async function measureRange(cv, codec, bitrate) {
-  const apple = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)|Android/.test(navigator.userAgent); let dec = null, out = null, clock;
+  const apple = /AppleWebKit/.test(navigator.userAgent) && !/Chrom(e|ium)|Android/.test(navigator.userAgent); let dec = null, out = null, clock; if (apple) { range.full = false; range.how = 'سفاري'; return; }
   try {
     const y = await Promise.race([new Promise((_, no) => { clock = setTimeout(() => no(new Error('slow')), 2500); }), (async () => {
       let pk = null, cfg = null; const s = new M.CanvasSource(cv, { codec, bitrate, keyFrameInterval: 2, onEncodedPacket: (p, m) => { pk ??= p; cfg ??= m?.decoderConfig; } });
@@ -184,7 +184,7 @@ async function measureRange(cv, codec, bitrate) {
       try { if (!/^(NV12|I420)/.test(fr.format || '')) throw new Error('format ' + fr.format); const b = new Uint8Array(fr.allocationSize()), L = await fr.copyTo(b), a = []; for (let k = 100; k < 400; k += 20) a.push(b[L[0].offset + L[0].stride * k + k]); return a.sort((p, q) => p - q)[a.length >> 1]; } finally { fr.close(); }
     })()]);
     if (y > 5 && y < 12 || y > 24) throw new Error('unclear ' + y); range.full = y <= 5; range.how = 'قياس ' + y;
-  } catch (e) { console.warn('range', e.message); range.full = !apple; range.how = 'تقدير ' + e.message; } finally { clearTimeout(clock); try { dec?.close(); } catch { } }
+  } catch (e) { console.warn('range', e.message); range.full = true; range.how = 'تقدير ' + e.message; } finally { clearTimeout(clock); try { dec?.close(); } catch { } }
 }
 const honest = (_, m) => { const c = m?.decoderConfig, q = c?.colorSpace; if (q?.fullRange && range.full === false) c.colorSpace = { primaries: q.primaries, transfer: q.transfer, matrix: q.matrix, fullRange: false }; };
 export async function save(mv, tick, stop = () => false, o = {}) {

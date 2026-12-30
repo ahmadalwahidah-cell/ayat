@@ -1,7 +1,7 @@
-import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=25';
-import { loadFonts } from './text.js?v=25';
-import { SCENES, LIKE, GROUPS } from './scene.js?v=25';
-import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, range, MAXLEN } from './make.js?v=25';
+import { state, loadQuran, search, ayah, count, name, num } from './quran.js?v=26';
+import { loadFonts } from './text.js?v=26';
+import { SCENES, LIKE, GROUPS } from './scene.js?v=26';
+import { recite, photo, Movie, Ready, Photos, Clip, Reel, save, range, MAXLEN } from './make.js?v=26';
 const $ = i => document.getElementById(i), el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; }, pick = a => a[Math.floor(Math.random() * a.length)];
 const UA = navigator.userAgent, ios = /iPhone|iPad|iPod/i.test(UA), droid = /Android/i.test(UA), inside = /Instagram|FBAN|FBAV|TikTok|musical_ly|BytedanceWebview|Snapchat|Twitter/i.test(UA); // inside: opened within another app
 // anonymous totals, sent to this site itself: how many opened, made and saved. No name, picture or visitor id, and nothing waits for it.
@@ -11,7 +11,7 @@ const post = (e, q) => fetch('https://ayat-aw.pages.dev/api/c', { method: 'POST'
 const tally = (e, q = {}) => { try { if (!VISITS || !/^(ayat-aw\.pages\.dev|ahmadalwahidah-cell\.github\.io)$/.test(location.hostname) || /[?&](test|check)\b/.test(location.search)) return; post(e, q).catch(() => { }); } catch { } };
 const timed = {}; if (/[?&]check\b/.test(location.search)) { // ?check: shows on the phone itself whether counting gets through
   const box = el('p', { id: 'check' }); box.style.cssText = 'grid-column:1/-1;background:var(--ink);color:var(--bg);border-radius:18px;padding:18px;font-size:19px;line-height:1.8;white-space:pre-line'; document.querySelector('.wrap').prepend(box);
-  const show = t => { box.textContent = `فحص العدّاد\nالنتيجة: ${t}\nالعنوان: ${location.hostname === 'ayat-aw.pages.dev' ? 'الأساسي' : location.hostname}\nالنسخة: ٢٥\nالجهاز: ${ios ? 'آيفون' : droid ? 'أندرويد' : 'كمبيوتر'}، ${from}`; };
+  const show = t => { box.textContent = `فحص العدّاد\nالنتيجة: ${t}\nالعنوان: ${location.hostname === 'ayat-aw.pages.dev' ? 'الأساسي' : location.hostname}\nالنسخة: ٢٦\nالجهاز: ${ios ? 'آيفون' : droid ? 'أندرويد' : 'كمبيوتر'}، ${from}`; };
   let r0 = 'جارٍ الفحص'; const sec = x => (x / 1000).toLocaleString('ar-EG', { maximumFractionDigits: 1 }) + ' ثانية', all = t => { r0 = t || r0; show(r0); if (timed.made) box.textContent += `\nطول المقطع: ${sec(timed.dur * 1000)}\nزمن تجهيز المعاينة: ${sec(timed.ready)}\nزمن الإنشاء: ${sec(timed.made)}\nالألوان: ${range.full ? 'كاملة' : 'عادية'}، ${range.how}`; }; timed.show = () => all();
   all(); post('check', {}).then(r => all(r.status === 204 ? 'يعمل' : 'لا يعمل، الرمز ' + r.status), e => all('محجوب، ' + e.message));
 }
@@ -119,6 +119,6 @@ try {
   };
   ask(); addEventListener('hashchange', () => { if (!busy && ask()) { showRec(); showBg(); refs(); showHow(); change(); } });
   showRec(); showBg(); refs(); showHow(); change(); $('quick').disabled = false; if (Math.random() * VISITS < 1) tally('visit', { n: VISITS });
-  if (/[?&]speed\b/.test(location.search)) (await import('./speed.js?v=25')).run().catch(e => { document.getElementById('speed').textContent += '\n' + e.message; });
+  if (/[?&]speed\b/.test(location.search)) (await import('./speed.js?v=26')).run().catch(e => { document.getElementById('speed').textContent += '\n' + e.message; });
   document.querySelector('a[href="ayat-skill.zip"]')?.addEventListener('click', () => tally('skill'));
 } catch (e) { console.error(e); wait('لم تُفتح الصفحة كاملة. حدّثها أو افتحها في سفاري أو كروم.', 0); }
