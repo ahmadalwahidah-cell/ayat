@@ -1,5 +1,5 @@
 // The whole picture of a saved video drawn by the graphics chip in one go: scene, shade, soft backing, verse. Looks the same as Movie.paint, with far fewer steps.
-import { W, H, Renderer } from './scene.js?v=24';
+import { W, H, Renderer } from './scene.js?v=25';
 const VS = `attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}`; // v: 0,0 is the top left
 const HEAD = `precision highp float;varying vec2 v;float ss(float x){x=clamp(x,0.,1.);return x*x*(3.-2.*x);}
 uniform float dark,end;float sh(float y){float k=y<480.?.55+.45*ss(y/480.):y<end?1.:1.-ss((y-end)/400.);return 1.-dark*k;}
